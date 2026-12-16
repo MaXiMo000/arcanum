@@ -10,7 +10,7 @@ COPY web/ ./
 RUN npm run build
 
 # ---- 2. Runtime ------------------------------------------------------------------------------------
-FROM python:3.12-slim AS app
+FROM python:3.15-slim AS app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
