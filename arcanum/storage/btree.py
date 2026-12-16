@@ -20,9 +20,11 @@ Node page layout (little-endian):
 
 import struct
 from bisect import bisect_left, bisect_right
+from collections.abc import Iterable, Iterator
 from itertools import pairwise
+from typing import Any, Self
 
-from .pager import PAGE_SIZE, CorruptDatabaseError
+from .pager import PAGE_SIZE, CorruptDatabaseError, Pager
 
 LEAF, INTERNAL = 1, 2
 
@@ -65,7 +67,8 @@ class DuplicateKeyError(KeyError):
 class Node:
     __slots__ = ("children", "keys", "leaf", "next_leaf", "page", "values")
 
-    def __init__(self, page, leaf, keys=None, values=None, children=None, next_leaf=0):
+    def __init__(self, page: int, leaf: bool, keys: list[bytes] | None = None, values: list[bytes] | None = None,
+                 children: list[int] | None = None, next_leaf: int = 0) -> None:
         self.page = page
         self.leaf = leaf
         self.keys = keys if keys is not None else []
@@ -73,17 +76,17 @@ class Node:
         self.children = children if children is not None else []  # internal nodes only
         self.next_leaf = next_leaf
 
-    def entry_sizes(self):
+    def entry_sizes(self) -> list[int]:
         if self.leaf:
             return [4 + len(k) + len(v) for k, v in zip(self.keys, self.values, strict=True)]
         return [6 + len(k) for k in self.keys]
 
-    def size(self):
+    def size(self) -> int:
         return _NODE.size + sum(self.entry_sizes())
 
 
 class BTree:
-    def __init__(self, pager, root, max_keys=None):
+    def __init__(self, pager: Pager, root: int, max_keys: int | None = None) -> None:
         """Open the tree whose root lives on page `root`.
 
         max_keys caps the keys per node on top of the page-size limit. Small
@@ -98,13 +101,14 @@ class BTree:
         self.events = pager.events
 
     @classmethod
-    def create(cls, pager, max_keys=None):
+    def create(cls, pager: Pager, max_keys: int | None = None) -> Self:
         tree = cls(pager, pager.allocate(), max_keys)
         tree._store(Node(tree.root, True))
         return tree
 
     @classmethod
-    def bulk_load(cls, pager, items, max_keys=None, fill=0.9):
+    def bulk_load(cls, pager: Pager, items: Iterable[tuple[bytes, bytes]], max_keys: int | None = None,
+                  fill: float = 0.9) -> Self:
         """A new tree holding items, a sorted iterable of (key, value), built bottom up.
 
         Leaves are packed to `fill` of a page (or to max_keys) in one pass and
@@ -162,7 +166,7 @@ class BTree:
 
     # ---- lookups -----------------------------------------------------------
 
-    def get(self, key):
+    def get(self, key: bytes) -> bytes | None:
         """Return the value stored under key, or None."""
         node = self._load(self.root)
         while not node.leaf:
@@ -170,7 +174,8 @@ class BTree:
         i = bisect_left(node.keys, key)
         return node.values[i] if i < len(node.keys) and node.keys[i] == key else None
 
-    def scan(self, lo=None, hi=None, lo_inclusive=True, hi_inclusive=False):
+    def scan(self, lo: bytes | None = None, hi: bytes | None = None, lo_inclusive: bool = True,
+             hi_inclusive: bool = False) -> Iterator[tuple[bytes, bytes]]:
         """Yield (key, value) pairs in key order between the optional bounds.
 
         The tree must not be modified while a scan is running; collect the
@@ -189,7 +194,8 @@ class BTree:
                 return
             node, i = self._load(node.next_leaf), 0
 
-    def scan_reverse(self, lo=None, hi=None, hi_inclusive=False):
+    def scan_reverse(self, lo: bytes | None = None, hi: bytes | None = None,
+                     hi_inclusive: bool = False) -> Iterator[tuple[bytes, bytes]]:
         """Yield (key, value) pairs in descending key order between the optional bounds (lo inclusive).
 
         Leaves are only linked forwards, so this walks the tree depth first,
@@ -210,14 +216,14 @@ class BTree:
             last = len(node.children) - 1 if hi is None else bisect_right(node.keys, hi)
             stack.extend(node.children[first:last + 1])  # popped from the end: the highest child first
 
-    def last_key(self):
+    def last_key(self) -> bytes | None:
         """The largest key, or None if the tree is empty."""
         node = self._load(self.root)
         while not node.leaf:
             node = self._load(node.children[-1])
         return node.keys[-1] if node.keys else None
 
-    def drop(self):
+    def drop(self) -> None:
         """Free every page of the tree, including the root. The tree is unusable afterwards."""
         pages = [self.root]
         while pages:
@@ -228,7 +234,7 @@ class BTree:
 
     # ---- insert ------------------------------------------------------------
 
-    def insert(self, key, value, replace=False):
+    def insert(self, key: bytes, value: bytes, replace: bool = False) -> None:
         """Store value under key. An existing key raises DuplicateKeyError unless replace is true."""
         if 6 + len(key) + len(value) > MAX_ENTRY:
             raise ValueError(f"entry of {len(key) + len(value)} bytes is too large (limit {MAX_ENTRY - 6})")
@@ -289,7 +295,7 @@ class BTree:
 
     # ---- delete ------------------------------------------------------------
 
-    def delete(self, key) -> bool:
+    def delete(self, key: bytes) -> bool:
         """Remove key. Returns False if it was not present."""
         if self._delete(self.root, key) is None:
             return False
@@ -379,13 +385,14 @@ class BTree:
                 return min(max(m, lo), hi)
         return hi
 
-    def dump(self, limit=None):
+    def dump(self, limit: int | None = None) -> list[dict[str, Any]]:
         """Every node, breadth first, read without touching the cache order, stats or events.
 
         Returns [{"page", "leaf", "keys", "children", "next"}] with raw keys; at
         most `limit` nodes. Used to draw the tree.
         """
-        nodes, queue = [], [self.root]
+        nodes: list[dict[str, Any]] = []
+        queue = [self.root]
         while queue and (limit is None or len(nodes) < limit):
             node = self._parse(queue.pop(0), self.pager.peek)
             nodes.append({"page": node.page, "leaf": node.leaf, "keys": node.keys,

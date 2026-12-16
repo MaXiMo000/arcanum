@@ -18,18 +18,18 @@ import struct
 import zlib
 
 from ..values import Toast
-from .pager import PAGE_SIZE
+from .pager import PAGE_SIZE, Pager
 
 _HEAD = struct.Struct("<IH")
 CHUNK = PAGE_SIZE - _HEAD.size
 COMPRESS_GAIN = 0.9  # keep the compressed form only if it saves at least a tenth
 
 
-def digest(data):
+def digest(data: bytes) -> bytes:
     return hashlib.blake2b(data, digest_size=8).digest()
 
 
-def write(pager, data):
+def write(pager: Pager, data: bytes) -> Toast:
     """Store data (an encoded value) in new overflow pages; returns the pointer to keep in the row."""
     packed = zlib.compress(data, 6)
     compressed = len(packed) <= len(data) * COMPRESS_GAIN
@@ -41,7 +41,7 @@ def write(pager, data):
     return Toast(pages[0], len(body), len(data), compressed, digest(data))
 
 
-def read(pager, toast):
+def read(pager: Pager, toast: Toast) -> bytes:
     """The encoded value a pointer stands for."""
     parts, page = [], toast.page
     while page:
@@ -52,7 +52,7 @@ def read(pager, toast):
     return zlib.decompress(body) if toast.compressed else body
 
 
-def pages(pager, toast):
+def pages(pager: Pager, toast: Toast) -> list[int]:
     """The overflow pages of a pointer, without touching the buffer pool (for drawing)."""
     out, page = [], toast.page
     while page:
@@ -61,6 +61,6 @@ def pages(pager, toast):
     return out
 
 
-def free(pager, toast):
+def free(pager: Pager, toast: Toast) -> None:
     for page in pages(pager, toast):
         pager.free(page)

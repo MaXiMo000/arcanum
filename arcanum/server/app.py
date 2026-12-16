@@ -180,7 +180,7 @@ class ResultSummary(BaseModel):
 
 class ClassroomOpen(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    title: str = Field("", max_length=80)
+    title: str = Field(default="", max_length=80)
 
 
 class ClassroomPost(BaseModel):
@@ -244,8 +244,8 @@ class ScalingLab(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-LABS = {"engines": EnginesLab, "buffer-pool": BufferPoolLab, "scaling": ScalingLab, "access": AccessLab,
-        "sharding": ShardingLab}
+LABS: dict[str, type[BaseModel]] = {"engines": EnginesLab, "buffer-pool": BufferPoolLab, "scaling": ScalingLab,
+                                    "access": AccessLab, "sharding": ShardingLab}
 # The fields that decide how much work a lab does. ARCANUM_LAB_SCALE lowers their upper limits, so a small
 # instance answers in seconds instead of timing out; tuning knobs (value sizes, pool sizes, the number of shards,
 # which barely changes the work) keep their range.

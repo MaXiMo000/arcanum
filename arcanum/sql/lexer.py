@@ -46,6 +46,7 @@ def tokenize(sql: str) -> list[Token]:
             tokens.append(Token(WORD, sql[start:i], start))
         elif "0" <= c <= "9" or (c == "." and "0" <= sql[i + 1:i + 2] <= "9"):
             m = _NUMBER.match(sql, i)
+            assert m is not None  # the branch condition means a number starts here
             end = m.end()
             if end < n and (sql[end].isalnum() or sql[end] == "_"):
                 raise SqlError(f"invalid number {sql[i:end + 1]!r}", sql, i)

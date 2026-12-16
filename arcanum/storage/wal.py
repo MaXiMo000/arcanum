@@ -19,6 +19,9 @@ import os
 import struct
 import zlib
 
+from ..events import EventBus
+from .files import File
+
 MAGIC = b"ARCWAL\x00\x01"
 _HEADER = struct.Struct("<8sIII")
 _FRAME_HEAD = struct.Struct("<IIII")
@@ -26,33 +29,33 @@ _U32 = struct.Struct("<I")
 
 
 class Wal:
-    def __init__(self, file, page_size, events):
+    def __init__(self, file: File, page_size: int, events: EventBus) -> None:
         self.file = file
         self.page_size = page_size
         self.frame_size = _FRAME_HEAD.size + page_size
         self.events = events
-        self.index = {}  # page id -> offset of its newest image, including the open transaction's
-        self._committed = {}  # the same, as of the last commit
+        self.index: dict[int, int] = {}  # page id -> offset of its newest image, including the open transaction's
+        self._committed: dict[int, int] = {}  # the same, as of the last commit
         self.salt = 0
         self._tail = self._end = 0  # end of all frames / end of committed frames
         self._crc = self._commit_crc = 0
 
     @property
-    def committed_pages(self):
+    def committed_pages(self) -> dict[int, int]:
         return self._committed
 
     @property
-    def committed_frames(self):
+    def committed_frames(self) -> int:
         return (self._end - _HEADER.size) // self.frame_size
 
     @property
-    def has_uncommitted(self):
+    def has_uncommitted(self) -> bool:
         return self._tail != self._end
 
-    def read(self, offset):
+    def read(self, offset: int) -> bytes:
         return self.file.read(offset, self.page_size)
 
-    def append(self, page_id, data, commit=False):
+    def append(self, page_id: int, data: bytes, commit: bool = False) -> None:
         head = struct.pack("<III", page_id, int(commit), self.salt)
         crc = zlib.crc32(head + data, self._crc)
         offset = self._tail
@@ -62,20 +65,20 @@ class Wal:
         self._crc = crc
         self.events.emit("wal_append", page=page_id, commit=commit, offset=offset)
 
-    def commit(self):
+    def commit(self) -> None:
         """Make every appended frame durable. Call after appending the commit frame."""
         self.file.sync()
         self._committed = dict(self.index)
         self._end, self._commit_crc = self._tail, self._crc
         self.events.emit("wal_sync", frames=self.committed_frames)
 
-    def rollback(self):
+    def rollback(self) -> None:
         """Forget frames appended since the last commit."""
         self.file.truncate(self._end)
         self.index = dict(self._committed)
         self._tail, self._crc = self._end, self._commit_crc
 
-    def reset(self):
+    def reset(self) -> None:
         """Start an empty log with a new salt (after a checkpoint)."""
         self.salt = int.from_bytes(os.urandom(4), "little")
         first = _HEADER.pack(MAGIC, self.page_size, self.salt, 0)[:16]
@@ -87,7 +90,7 @@ class Wal:
         self._tail = self._end = _HEADER.size
         self._crc = self._commit_crc = header_crc
 
-    def recover(self):
+    def recover(self) -> int:
         """Load the committed frames of an existing log; drop anything after the last commit.
 
         Returns the number of committed frames found.
@@ -103,7 +106,8 @@ class Wal:
             return 0
         self.salt = salt
         crc, offset = header_crc, _HEADER.size
-        pending, committed = {}, {}
+        pending: dict[int, int] = {}
+        committed: dict[int, int] = {}
         end, end_crc = offset, crc
         while offset + self.frame_size <= size:
             frame = self.file.read(offset, self.frame_size)
@@ -123,5 +127,5 @@ class Wal:
         self._crc = self._commit_crc = end_crc
         return self.committed_frames
 
-    def close(self):
+    def close(self) -> None:
         self.file.close()

@@ -168,6 +168,7 @@ class Catalog:
             raise AssertionError("the catalog must be the first tree in a new database")
         self.tree = BTree(pager, CATALOG_ROOT)
         self.mvcc = None  # the TransactionManager, set by the Database
+        self.ssi = None  # the serializable snapshot isolation tracker (ssi.SSI), set by the Database
         self.unsettled = {}  # table name -> keys of rows that may hold versions other than one frozen one
         self.index_scans = Counter()  # index name -> scans run through it since the database was opened
         self.reload()
