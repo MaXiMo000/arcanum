@@ -2,17 +2,50 @@
 
 The pager and write-ahead log only use these operations, so tests can swap in
 a file system that simulates power loss (see tests/crashfs.py).
+
+A file system's open() creates a missing file durably, and a file's sync()
+returns once its writes are on stable storage.
 """
 
 import contextlib
 import os
+import sys
 from collections import Counter
+
+if sys.platform == "darwin":
+    import fcntl
+
+    def _flush(fd):
+        """Make every write through `fd` durable. On macOS fsync() only hands writes to the drive, which may keep
+        them in a volatile cache; F_FULLFSYNC also flushes that cache."""
+        try:
+            fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
+        except OSError:  # file systems without it (some network mounts) still honour fsync
+            os.fsync(fd)
+else:
+    _flush = os.fsync  # reaches stable storage here
+
+
+def _sync_directory(path):
+    """Make the directory entry of `path` durable: a new file's name lives in its directory, which syncing the
+    file does not cover. Skipped where directories cannot be opened (Windows)."""
+    try:
+        fd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        _flush(fd)
+    finally:
+        os.close(fd)
 
 
 class OsFile:
     def __init__(self, path):
+        created = not os.path.exists(path)
         # Unbuffered, so size() and reads always see every write.
-        self._f = open(path, "r+b" if os.path.exists(path) else "w+b", buffering=0)
+        self._f = open(path, "w+b" if created else "r+b", buffering=0)
+        if created:
+            _sync_directory(path)
 
     def size(self):
         return os.fstat(self._f.fileno()).st_size
@@ -31,7 +64,7 @@ class OsFile:
         self._f.truncate(size)
 
     def sync(self):
-        os.fsync(self._f.fileno())
+        _flush(self._f.fileno())
 
     def close(self):
         self._f.close()
