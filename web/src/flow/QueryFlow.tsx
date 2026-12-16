@@ -1,8 +1,9 @@
 // The query plan three ways: a live flow diagram (rows streaming up from the scans to the result), the
 // planner's decisions phase by phase, and the plan as PostgreSQL's EXPLAIN ANALYZE would print it.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Advice, PlannerDecision, QueryResult } from "../api";
+import { useModal } from "../components/useModal";
 import { formatCount } from "../format";
 import { CandidateTable, Planner } from "./Planner";
 import { explainText, flatten, toPostgres, type Family, type PgNode } from "./postgres";
@@ -70,13 +71,6 @@ export function QueryFlow({ results, spilled }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const result = planned[Math.min(index, planned.length - 1)];
   const root = useMemo(() => (result?.plan ? toPostgres(result.plan, spilled) : null), [result, spilled]);
-
-  useEffect(() => {
-    if (!full) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [full]);
 
   if (!result || !root) {
     return (
@@ -149,15 +143,20 @@ export function QueryFlow({ results, spilled }: Props) {
   return (
     <div className="flow">
       {content}
-      {full &&
-        // On <body>: the glass panels' backdrop-filter would otherwise contain a fixed overlay.
-        createPortal(
-          <div className="flow-modal" role="dialog" aria-modal="true" aria-label="Query plan">
-            <div className="flow-modal-inner glass">{content}</div>
-          </div>,
-          document.body,
-        )}
+      {full && <FullScreen onClose={() => setFull(false)}>{content}</FullScreen>}
     </div>
+  );
+}
+
+function FullScreen({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useModal(dialog, onClose);
+  // On <body>: the glass panels' backdrop-filter would otherwise contain a fixed overlay.
+  return createPortal(
+    <div className="flow-modal" role="dialog" aria-modal="true" aria-label="Query plan" tabIndex={-1} ref={dialog}>
+      <div className="flow-modal-inner glass">{children}</div>
+    </div>,
+    document.body,
   );
 }
 

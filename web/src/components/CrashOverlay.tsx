@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import type { CrashSummary } from "../api";
 import type { CrashPhase } from "../feed";
+import { useModal } from "./useModal";
 
 interface Props {
   phase: CrashPhase;
@@ -16,16 +17,7 @@ export function CrashOverlay({ phase, summary, error, onClose }: Props) {
   const finished = (phase.phase === "done" || phase.phase === "idle") && (summary !== null || error !== null);
   const reached = phase.phase === "idle" ? (finished ? 4 : 0) : ORDER.indexOf(phase.phase) + 1;
 
-  useEffect(() => {
-    dialog.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    if (!finished) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [finished, onClose]);
+  useModal(dialog, finished ? onClose : null);
 
   const step = (index: number, title: string, detail: string) => (
     <li className={`crash-step ${reached > index ? "reached" : ""} ${reached === index + 1 && !finished ? "current" : ""}`}>

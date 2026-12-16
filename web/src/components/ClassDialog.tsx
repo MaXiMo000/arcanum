@@ -1,6 +1,7 @@
 // Start a classroom or join one; while teaching, the code to share and how many students are following.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { Classroom } from "../useClassroom";
+import { useModal } from "./useModal";
 
 interface Props {
   room: Classroom;
@@ -24,13 +25,7 @@ export function ClassDialog({ room, error, onTeach, onFollow, onLeave, onDismiss
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    dialog.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useModal(dialog, onClose);
 
   const teach = async (e: FormEvent) => {
     e.preventDefault();

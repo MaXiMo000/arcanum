@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { LESSONS } from "../learn/lessons";
+import { useModal } from "./useModal";
 
 interface Props {
   onCourse: () => void;
@@ -17,13 +18,7 @@ const FEATURES = [
 
 export function Intro({ onCourse, onPlay, onCrash, onClose }: Props) {
   const dialog = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    dialog.current?.querySelector<HTMLButtonElement>(".button.primary")?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useModal(dialog, onClose, ".button.primary");
 
   return (
     <div className="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" ref={dialog}>
