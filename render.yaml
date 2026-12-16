@@ -15,14 +15,14 @@ services:
         value: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
       - key: ARCANUM_HSTS
         value: "1"
+      # Each session is a worker process capped at ARCANUM_WORKER_MEMORY_MB of address space: sessions x cap,
+      # plus about 100 MB for the server itself, fits in 512 MB even with every worker at its cap.
       - key: ARCANUM_MAX_SESSIONS
-        value: "8"
-      - key: ARCANUM_MAX_SESSIONS_PER_CLIENT
-        value: "3"
+        value: "4"
+      - key: ARCANUM_WORKER_MEMORY_MB
+        value: "96"
       - key: ARCANUM_MAX_CONCURRENT_QUERIES
         value: "2"
-      - key: ARCANUM_WORKER_MEMORY_MB
-        value: "320"
       - key: ARCANUM_MAX_PAGES
         value: "1500"
       - key: ARCANUM_MEMORY_ROWS

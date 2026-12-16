@@ -2,7 +2,9 @@
 
 import asyncio
 import os
+import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -196,6 +198,27 @@ def test_statements_that_need_too_much_memory_are_refused(make_client):
     # Streaming results are not held: the first rows come back and the rest are only counted.
     result = sql(client, session, "SELECT a.id, b.id FROM orders a, orders b").json()["results"][0]
     assert result["row_total"] == 6400 and len(result["rows"]) == 5
+
+
+SERVER_MB = 100  # the API process itself, sessions aside, with room to spare
+
+
+def test_the_render_blueprint_fits_its_free_instance(make_client, monkeypatch):
+    blueprint = (Path(__file__).parents[1] / "render.yaml").read_text()
+    for key, value in re.findall(r'- key: (\w+)\s+value: "([^"]*)"', blueprint):
+        monkeypatch.setenv(key, value)
+    render = Settings.from_env()
+    # Even with every worker at its address-space cap, the instance's 512 MB is not exceeded.
+    assert render.max_sessions * render.worker_memory_mb + SERVER_MB <= 512
+    # Under those caps (enforced on Linux), a worker still runs the crash demo and every lab at its largest size.
+    client = make_client(worker_memory_mb=render.worker_memory_mb, max_pages=render.max_pages,
+                         memory_rows=render.memory_rows, lab_scale=render.lab_scale, labs_per_minute=100)
+    session = new_session(client)
+    assert client.post(f"/sessions/{session}/crash", json={"during_write": True}).json()["consistent"]
+    for lab, largest in client.get(f"/sessions/{session}/state").json()["limits"]["labs"].items():
+        params = {} if lab == "scaling" else largest
+        assert client.post(f"/sessions/{session}/labs/{lab}", json=params).status_code == 200, lab
+    assert sql(client, session, "SELECT DISTINCT a.id, b.id FROM orders a, orders b").status_code == 200
 
 
 def test_database_size_is_capped(client):
