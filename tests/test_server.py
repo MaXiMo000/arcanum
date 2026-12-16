@@ -14,7 +14,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from arcanum import Database
 from arcanum.server.app import Settings, _forward, create_app
-from arcanum.server.sessions import Subscriber
+from arcanum.server.sessions import SessionError, Subscriber
 from arcanum.server.worker import SEED_SQL, _state, error_json
 from arcanum.storage import CorruptDatabaseError
 
@@ -708,6 +708,24 @@ def test_a_running_lab_never_takes_a_statement_slot(make_client):
             manager.lab_slots.release()
 
     assert client.portal.call(hold_lab_slot_and_query)["ok"]
+
+
+def test_one_client_never_holds_every_statement_slot(make_client):
+    client = make_client(max_sessions=3, max_concurrent_queries=2, max_queries_per_client=1, queue_timeout=0.5)
+    manager = client.app.state.manager
+    mine, also_mine, theirs = (client.portal.call(manager.create, owner) for owner in ("a", "a", "b"))
+    state = {"op": "state", "node_limit": 1}
+
+    async def while_one_of_mine_runs():
+        # One of client a's statements is running and cannot be stopped early (a costly regular expression).
+        async with mine._slot():
+            with pytest.raises(SessionError) as refused:
+                await also_mine.request(state)  # a's other tab waits for a's own slot, not the free shared one
+            return refused.value, await theirs.request(state)  # so client b still gets a slot at once
+
+    refused, reply = client.portal.call(while_one_of_mine_runs)
+    assert refused.status == 429 and refused.error["type"] == "ClientBusy"
+    assert reply["ok"]
 
 
 def test_the_page_carries_absolute_link_preview_images(tmp_path):

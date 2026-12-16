@@ -36,7 +36,8 @@ Arcanum is an educational database engine. It is not meant to store sensitive da
   `||` and aggregates cannot exhaust memory
 - Statement run time: a statement cancels itself at its timeout and its session carries on (an
   over-running engine process is stopped and restarted, and its database recovers
-  from the log), statements running at once, rows a statement may hold in memory, temporary sort space,
+  from the log), statements running at once (in total and per client, so no visitor can hold every slot),
+  rows a statement may hold in memory, temporary sort space,
   recursive query size, returned rows, SQL length, request body size, and database size.
 - The parser refuses statements nested beyond a fixed depth, and `LIKE` runs in polynomial time whatever
   the pattern.

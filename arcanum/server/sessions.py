@@ -2,7 +2,8 @@
 
 Requests to a worker run one at a time (a per-session lock) in a thread, so
 the event loop never blocks, and at most `max_concurrent_queries` run across
-all sessions at once. A request that outlives the statement timeout gets its
+all sessions at once, no more than `max_queries_per_client` of them for any
+one client. A request that outlives the statement timeout gets its
 worker killed and restarted; the database recovers from its log like after
 any crash, so committed data survives.
 """
@@ -17,6 +18,7 @@ import re
 import secrets
 import threading
 import time
+import weakref
 from pathlib import Path
 
 from .worker import MAX_MESSAGE_BYTES, receive, send, worker_main
@@ -61,13 +63,14 @@ class Subscriber:
 
 
 class Session:
-    def __init__(self, session_id, path, settings, loop, slots, owner):
+    def __init__(self, session_id, path, settings, loop, slots, owner, client_slots):
         self.id = session_id
         self.path = path
         self.settings = settings
         self.loop = loop
         self.slots = slots  # shared limit on statements running at once
         self.owner = owner  # client address that created the session
+        self.client_slots = client_slots  # the owner's own limit, shared by all its sessions
         self.lock = asyncio.Lock()
         self.subscribers = set()
         self.last_used = time.monotonic()
@@ -154,33 +157,41 @@ class Session:
 
     # ---- requests (called from the event loop) ----------------------------------------------
 
+    @contextlib.asynccontextmanager
     async def _slot(self, slots=None, busy="the server is busy; try again shortly"):
-        try:
-            await asyncio.wait_for((slots or self.slots).acquire(), self.settings.queue_timeout)
-        except TimeoutError:
-            raise SessionError(503, "ServerBusy", busy) from None
+        """Hold one of `slots` (the shared statement slots unless given) while the body runs.
+
+        A statement first takes one of its client's own slots, shared by all the client's sessions, so one
+        client never holds every statement slot: a statement that cannot stop early (a single regular-expression
+        match runs until its worker is killed) keeps only its own client waiting."""
+        slots = slots or self.slots
+        waits = [(slots, (503, "ServerBusy", busy))]
+        if slots is self.slots:
+            waits.insert(0, (self.client_slots, (429, "ClientBusy", "another of your statements is still running; "
+                                                 "try again when it finishes")))
+        deadline = asyncio.get_running_loop().time() + self.settings.queue_timeout
+        async with contextlib.AsyncExitStack() as held:
+            for semaphore, refusal in waits:
+                try:
+                    async with asyncio.timeout_at(deadline):
+                        await held.enter_async_context(semaphore)
+                except TimeoutError:
+                    raise SessionError(*refusal) from None
+            self.last_used = time.monotonic()
+            try:
+                yield
+            finally:
+                self.last_used = time.monotonic()
 
     async def request(self, message, timeout=None, slots=None, busy="the server is busy; try again shortly"):
         """Send a message to the worker and wait for its reply, holding one of `slots` (the shared statement
         slots unless given; labs pass their own, so a long lab never keeps a statement waiting)."""
-        slots = slots or self.slots
-        async with self.lock:
-            await self._slot(slots, busy)
-            try:
-                self.last_used = time.monotonic()
-                return await asyncio.to_thread(self.call, message, timeout or self.settings.query_timeout)
-            finally:
-                slots.release()
-                self.last_used = time.monotonic()
+        async with self.lock, self._slot(slots, busy):
+            return await asyncio.to_thread(self.call, message, timeout or self.settings.query_timeout)
 
     async def crash(self, during_write):
-        async with self.lock:
-            await self._slot()
-            try:
-                self.last_used = time.monotonic()
-                return await asyncio.to_thread(self._crash, during_write)
-            finally:
-                self.slots.release()
+        async with self.lock, self._slot():
+            return await asyncio.to_thread(self._crash, during_write)
 
     def _crash(self, during_write):
         rows_per_batch, committed = CRASH_ROWS_PER_BATCH, None
@@ -242,6 +253,8 @@ class SessionManager:
         self.sessions = {}
         self.slots = None  # created inside the running event loop
         self.lab_slots = None  # labs run long: they share their own, smaller limit
+        # Each client's statement slots, kept while any of its sessions (even one still closing) holds them.
+        self.client_slots = weakref.WeakValueDictionary()
         data_dir = Path(settings.data_dir)
         data_dir.mkdir(parents=True, exist_ok=True)
         if os.name == "posix":
@@ -268,8 +281,9 @@ class SessionManager:
         if len(self.sessions) >= self.settings.max_sessions:
             raise SessionError(503, "ServerFull", "too many active sessions; try again in a few minutes")
         session_id = secrets.token_urlsafe(18)
+        client_slots = self.client_slots.setdefault(owner, asyncio.Semaphore(self.settings.max_queries_per_client))
         session = Session(session_id, Path(self.settings.data_dir) / f"{session_id}.db", self.settings,
-                          asyncio.get_running_loop(), self.slots, owner)
+                          asyncio.get_running_loop(), self.slots, owner, client_slots)
         self.sessions[session_id] = session  # reserve the slot while the worker starts
         try:
             await asyncio.to_thread(session.start)
