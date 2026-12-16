@@ -1,5 +1,7 @@
 # Arcanum
 
+[![ci](https://github.com/MaXiMo000/arcanum/actions/workflows/ci.yml/badge.svg)](https://github.com/MaXiMo000/arcanum/actions/workflows/ci.yml)
+
 A relational database written from scratch in Python, built so you can watch it work.
 No SQLite or Postgres underneath: Arcanum has its own pager, B+tree, SQL parser, binder,
 cost-based optimizer, query executor, write-ahead log and crash recovery. Every internal step

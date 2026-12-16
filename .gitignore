@@ -4,6 +4,11 @@ CLAUDE.md
 CLAUDE.local.md
 .claude/
 
+# Local settings (.env.example documents them)
+.env
+.env.*
+!.env.example
+
 # Python
 __pycache__/
 *.py[cod]
@@ -12,6 +17,8 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 # Database files created while experimenting
 *.db
