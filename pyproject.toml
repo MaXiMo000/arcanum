@@ -14,7 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 server = ["fastapi>=0.110", "uvicorn>=0.30", "websockets>=13"]  # uvicorn needs a WebSocket library for /events
-dev = ["pytest>=8", "httpx>=0.27", "ruff==0.17.6", "mypy==2.4.1", "arcanum-db[server]"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff==0.17.7", "mypy==2.4.1", "arcanum-db[server]"]
 
 [tool.setuptools.packages.find]
 include = ["arcanum*"]
