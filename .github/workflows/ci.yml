@@ -1,0 +1,80 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: engine (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"] # the oldest supported, and the one the image ships
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: mypy
+      - run: pytest
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install "..[server]"
+      # Dependency install scripts never run (as in the Dockerfile).
+      - run: npm ci --ignore-scripts
+      - run: npm run build # type-checks with tsc, then bundles
+      # The built UI against the real server, in the runner's installed Chrome, at a phone and a desktop width.
+      - run: npm run e2e
+
+  # The image Render deploys: it must build, start, answer its health check and run SQL in a session
+  # under the blueprint's worker memory cap.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t arcanum .
+      - name: Start the container and use it
+        run: |
+          docker run -d --name arcanum -p 8000:8000 -e ARCANUM_WORKER_MEMORY_MB=96 arcanum
+          for _ in $(seq 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'id="root"'
+          session=$(curl -fsS -X POST -H 'Content-Length: 0' http://127.0.0.1:8000/sessions | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+          curl -fsS -H 'Content-Type: application/json' -d '{"sql": "SELECT count(*) FROM orders"}' \
+            "http://127.0.0.1:8000/sessions/$session/query" | grep -q '"rows":\[\[80\]\]'
+      - if: failure()
+        run: docker logs arcanum

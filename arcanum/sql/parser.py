@@ -42,7 +42,7 @@ MAX_NESTING = 64  # parentheses, subqueries, NOT and unary minus inside each oth
 MAX_TREE_DEPTH = 150  # including long left-leaning chains like a + a + a + ...
 
 
-def parse(sql: str):
+def parse(sql: str) -> n.Statement:
     """Parse exactly one statement. A trailing semicolon is allowed."""
     p = _Parser(sql)
     statement = p.statement()
@@ -66,15 +66,15 @@ def _check_depth(statement, sql):
             stack.extend((getattr(node, name), depth + 1) for name in node.__dataclass_fields__ if name != "pos")
 
 
-def parse_script(sql: str) -> list:
+def parse_script(sql: str) -> list[n.Statement]:
     """Parse any number of semicolon-separated statements."""
     return [statement for statement, _ in parse_statements(sql)]
 
 
-def parse_statements(sql: str) -> list:
+def parse_statements(sql: str) -> list[tuple[n.Statement, str]]:
     """Parse a script into (statement, source text of that statement) pairs."""
     p = _Parser(sql)
-    statements = []
+    statements: list[tuple[n.Statement, str]] = []
     while True:
         while p.accept_op(";"):
             pass

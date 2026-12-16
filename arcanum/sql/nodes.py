@@ -475,3 +475,9 @@ class Vacuum:
     table: str | None = None  # every table when None
     full: bool = False  # also rewrite each table and index compactly
     analyze: bool = False  # VACUUM ANALYZE: then refresh the planner's statistics
+
+
+# Everything parse() can return.
+Statement = (Query | CreateTable | CreateTableAs | AlterTable | CreateView | DropView | DropTable | CreateIndex
+             | DropIndex | Insert | Update | Delete | Truncate | Begin | Commit | Rollback | Savepoint | RollbackTo
+             | Release | Explain | Analyze | Vacuum)

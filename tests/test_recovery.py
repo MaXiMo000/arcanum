@@ -15,7 +15,7 @@ import pytest
 from crashfs import CrashFS, PowerLoss
 
 from arcanum import ConstraintError, Database
-from arcanum.storage import Pager
+from arcanum.storage import Pager, files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -321,3 +321,34 @@ def test_killed_process_recovers_every_acknowledged_commit(tmp_path):
             assert set(db.execute("SELECT grp, n FROM item").rows) == expected_rows(txns)
             verify_structure(db, len(expected_rows(txns)))
         acknowledged = txns
+
+
+# ---- what the operating system is asked for ------------------------------------------------------
+
+
+def test_new_database_files_are_recorded_durably_in_their_directory(tmp_path, monkeypatch):
+    synced = []  # paths whose directory entry was synced
+    monkeypatch.setattr(files, "_sync_directory", synced.append)
+    path = str(tmp_path / "db")
+    Pager(path).close()
+    assert synced == [path, path + "-wal"]  # otherwise a power cut could lose a file whose writes were synced
+    Pager(path).close()
+    assert synced == [path, path + "-wal", path + "-wal"]  # reopening creates only the log, removed at close
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="F_FULLFSYNC exists only on macOS")
+def test_syncs_on_macos_also_flush_the_drive_cache(tmp_path, monkeypatch):
+    import fcntl  # noqa: PLC0415 (macOS only)
+
+    asked = []
+
+    def unsupported(fd, request):
+        asked.append(request)
+        raise OSError  # as on a file system without F_FULLFSYNC, so plain fsync must follow
+
+    monkeypatch.setattr(fcntl, "fcntl", unsupported)
+    monkeypatch.setattr(os, "fsync", lambda fd: asked.append("fsync"))
+    file = files.OsFile(str(tmp_path / "f"))
+    file.sync()
+    file.close()
+    assert asked == [fcntl.F_FULLFSYNC, "fsync"] * 2  # the new file's directory, then the file

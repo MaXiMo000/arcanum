@@ -73,6 +73,7 @@ class Settings:
     lock_timeout: float = 60  # seconds a statement may wait for another transaction's lock
     queue_timeout: float = 5  # seconds a request may wait for a free statement slot
     max_concurrent_queries: int = field(default_factory=lambda: max(2, os.cpu_count() or 2))
+    max_queries_per_client: int = 1  # statements one client runs at once, across all its sessions
     max_pages: int = 2500  # per-session database size, in 4 KB pages (10 MB)
     max_rows: int = 1000  # rows returned per result; the rest are counted, not sent
     max_sql_bytes: int = 20_000
@@ -115,7 +116,7 @@ class Settings:
                       "worker_memory_mb", "max_keys", "pool_size", "event_limit", "rate_burst", "sessions_per_minute",
                       "crashes_per_minute", "labs_per_minute", "max_websockets", "max_websockets_per_client", "max_websockets_per_session",
                       "max_classrooms", "max_classrooms_per_client", "max_students_per_classroom",
-                      "classrooms_per_minute", "questions_per_minute", "max_concurrent_labs"]
+                      "classrooms_per_minute", "questions_per_minute", "max_concurrent_labs", "max_queries_per_client"]
         float_fields = ["session_ttl", "query_timeout", "lock_timeout", "queue_timeout", "rate_per_second",
                         "lab_timeout", "classroom_ttl", "lab_scale"]
         values = {name: _env(f"ARCANUM_{name.upper()}", getattr(d, name), int) for name in int_fields}
@@ -179,7 +180,7 @@ class ResultSummary(BaseModel):
 
 class ClassroomOpen(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    title: str = Field("", max_length=80)
+    title: str = Field(default="", max_length=80)
 
 
 class ClassroomPost(BaseModel):
@@ -243,8 +244,8 @@ class ScalingLab(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-LABS = {"engines": EnginesLab, "buffer-pool": BufferPoolLab, "scaling": ScalingLab, "access": AccessLab,
-        "sharding": ShardingLab}
+LABS: dict[str, type[BaseModel]] = {"engines": EnginesLab, "buffer-pool": BufferPoolLab, "scaling": ScalingLab,
+                                    "access": AccessLab, "sharding": ShardingLab}
 # The fields that decide how much work a lab does. ARCANUM_LAB_SCALE lowers their upper limits, so a small
 # instance answers in seconds instead of timing out; tuning knobs (value sizes, pool sizes, the number of shards,
 # which barely changes the work) keep their range.

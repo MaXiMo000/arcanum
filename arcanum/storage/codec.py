@@ -25,7 +25,9 @@ one type, so INTEGER and REAL values never meet at the same position.
 
 import datetime
 import struct
+from collections.abc import Iterable
 from decimal import Decimal
+from typing import Any
 
 from ..values import Interval, Jsonb, Toast
 
@@ -43,7 +45,7 @@ _SIGN = 1 << 63
 _MASK = (1 << 64) - 1
 
 
-def encode(values) -> bytes:
+def encode(values: Iterable[Any]) -> bytes:
     out = bytearray()
     _encode_into(out, values)
     return bytes(out)
@@ -102,7 +104,7 @@ def _text_into(out, text):
     out += b"\x00\x00"
 
 
-def decode(data: bytes) -> tuple:
+def decode(data: bytes) -> tuple[Any, ...]:
     values, i = [], 0
     while i < len(data):
         value, i = _decode_one(data, i)

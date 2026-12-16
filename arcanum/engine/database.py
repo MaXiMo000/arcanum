@@ -1,14 +1,18 @@
 """The public entry point: open a database file and run SQL against it."""
 
+import os
 import re
 import time
 from dataclasses import dataclass, field, replace
 from decimal import DecimalException
+from typing import Any, Self
 
 from ..errors import ArcanumError, ExecutionError, LockWaitError, SqlError
+from ..events import EventBus
 from ..sql import nodes as n
 from ..sql.parser import parse_statements
 from ..storage import Pager
+from ..storage.files import FileSystem
 from ..values import Jsonb
 from .advisor import Workload, advise
 from .binder import Binder
@@ -18,7 +22,7 @@ from .ddl import Alter
 from .dml import Writer
 from .executor import Context, QueryLimits, index_scan_pairs, run
 from .expr import conjuncts, to_text
-from .mvcc import READ_COMMITTED, REPEATABLE_READ, XID_BATCH, TransactionManager
+from .mvcc import READ_COMMITTED, REPEATABLE_READ, XID_BATCH, Snapshot, Transaction, TransactionManager
 from .optimizer import Optimizer, mark_index_only
 from .plan import IndexScan, TableScan, explain, plan_tree
 from .ssi import SERIALIZABLE, SSI
@@ -33,16 +37,16 @@ VACUUM_COLUMNS = ["table", "rows", "versions_removed", "old_versions_kept", "byt
 
 @dataclass
 class Result:
-    columns: list = field(default_factory=list)
-    rows: list = field(default_factory=list)
+    columns: list[str] = field(default_factory=list)
+    rows: list[tuple[Any, ...]] = field(default_factory=list)
     rowcount: int = -1  # rows changed by INSERT, UPDATE or DELETE
     status: str = ""  # e.g. "INSERT 3", "CREATE TABLE"
-    plan: dict | None = None  # the query plan as a tree (see plan.plan_tree), when traced
+    plan: dict[str, Any] | None = None  # the query plan as a tree (see plan.plan_tree), when traced
     row_total: int = 0  # rows the query produced; more than len(rows) when max_rows cut them off
     clipped: int = 0  # values shortened to Database.max_value_chars
-    advice: list = field(default_factory=list)  # the advisor's hints (see advisor.py), when traced
+    advice: list[dict[str, Any]] = field(default_factory=list)  # the advisor's hints (see advisor.py), when traced
     statement: str = ""  # the statement's own text, when traced
-    planner: list = field(default_factory=list)  # the optimizer's decisions (see optimizer.py), when traced
+    planner: list[dict[str, Any]] = field(default_factory=list)  # the optimizer's decisions (see optimizer.py), when traced
     planning_ms: float | None = None  # binding and optimizing, when traced
     execution_ms: float | None = None  # running the plan, when traced
 
@@ -70,8 +74,10 @@ class Database:
     checkpoint_frames and max_pages are passed to the Pager.
     """
 
-    def __init__(self, path, pool_size=256, max_keys=None, events=None, fs=None, checkpoint_frames=1000,
-                 optimize=True, limits=None, max_pages=None, pool_policy="lru"):
+    def __init__(self, path: str | os.PathLike[str], pool_size: int = 256, max_keys: int | None = None,
+                 events: EventBus | None = None, fs: FileSystem | None = None, checkpoint_frames: int = 1000,
+                 optimize: bool = True, limits: QueryLimits | None = None, max_pages: int | None = None,
+                 pool_policy: str = "lru") -> None:
         self.optimize = optimize
         self.limits = limits or QueryLimits()
         self.pager = Pager(path, pool_size, events, fs, checkpoint_frames, max_pages, pool_policy)
@@ -81,15 +87,15 @@ class Database:
         self.catalog.mvcc = self.mvcc
         self.ssi = self.catalog.ssi = SSI(
             self.mvcc, lambda table, key: self.catalog._describe(self.catalog.tables[table], key), self.events.emit)
-        self.connections = {}
+        self.connections: dict[str, Connection] = {}
         self.workload = Workload()  # what the advisor saw across statements, for index_report()
-        self.exclusive = None  # the session whose open transaction changed the schema; others wait for it
-        self._snapshot = None  # what the running statement sees
-        self._deadline = None  # when the running statement times out (time.monotonic()), if it can
+        self.exclusive: Connection | None = None  # the session whose open transaction changed the schema; others wait for it
+        self._snapshot: Snapshot | None = None  # what the running statement sees
+        self._deadline: float | None = None  # when the running statement times out (time.monotonic()), if it can
         # Longest value kept in a result, as text (None: whole values). A server sets it, so a query can
         # never make it hold or send gigabytes; the database itself stores and computes with whole values.
-        self.max_value_chars = None
-        self._txn = None  # the transaction the running statement writes in
+        self.max_value_chars: int | None = None
+        self._txn: Transaction | None = None  # the transaction the running statement writes in
         self._main = self.connect("main")
         if self.catalog.meta.get("unsettled"):
             # The last session ended with rows still holding versions (a crash, most likely): settle them
@@ -98,26 +104,26 @@ class Database:
         self.pager.commit()
 
     @property
-    def recovered_frames(self):
+    def recovered_frames(self) -> int:
         """How many committed log frames were replayed when this database was opened."""
         return self.pager.recovered_frames
 
     @property
-    def in_transaction(self):
+    def in_transaction(self) -> bool:
         """Whether the default session has a transaction open."""
         return self._main.in_transaction
 
-    def import_csv(self, table, text, header=True):
+    def import_csv(self, table: str, text: str, header: bool = True) -> list[Result]:
         """Load CSV text into `table`, creating it with inferred column types if it does not exist
         (engine/csvimport.py). Returns the Results of the CREATE TABLE (if any) and the INSERT."""
         return self.execute_script(import_sql(plan_import(self.catalog, table, text, header)))
 
-    def index_report(self):
+    def index_report(self) -> dict[str, list[dict[str, Any]]]:
         """Every index with its scans since the database was opened and whether another index makes it
         redundant, and the indexes the advisor suggested across traced statements (advisor.Workload)."""
         return self.workload.report(self.catalog)
 
-    def connect(self, name=None):
+    def connect(self, name: str | None = None) -> "Connection":
         """A new session on this database, with its own transactions."""
         name = name or f"s{len(self.connections) + 1}"
         if name in self.connections:
@@ -125,7 +131,7 @@ class Database:
         conn = self.connections[name] = Connection(self, name)
         return conn
 
-    def execute(self, sql, trace=False, max_rows=None):
+    def execute(self, sql: str, trace: bool = False, max_rows: int | None = None) -> Result:
         """Run one statement in the default session and return its Result.
 
         trace=True also returns the plan of a query or EXPLAIN as a tree, with
@@ -134,7 +140,7 @@ class Database:
         """
         return self._main.execute(sql, trace, max_rows)
 
-    def execute_script(self, sql, trace=False, max_rows=None):
+    def execute_script(self, sql: str, trace: bool = False, max_rows: int | None = None) -> list[Result]:
         """Run several semicolon-separated statements in the default session; returns one Result per statement.
 
         If one fails, the error carries `completed` (how many statements before
@@ -142,15 +148,15 @@ class Database:
         """
         return self._main.execute_script(sql, trace, max_rows)
 
-    def close(self):
+    def close(self) -> None:
         for conn in list(self.connections.values()):
             conn.close()
         self.pager.close()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> None:
         self.close()
 
     # ---- statement dispatch ---------------------------------------------------------
@@ -216,7 +222,7 @@ class Database:
             self._end(conn, txn, commit=True)
         return result
 
-    def clip(self, row):
+    def clip(self, row: tuple[Any, ...]) -> tuple[tuple[Any, ...], int]:
         """(row with every value longer than max_value_chars shortened, as text, number of values shortened)."""
         limit = self.max_value_chars
         if limit is None:
@@ -563,28 +569,29 @@ def _as_sql_error(e):
 class Connection:
     """A session on a Database: its own transaction, isolation level and snapshots over shared data."""
 
-    def __init__(self, db, name):
+    def __init__(self, db: Database, name: str) -> None:
         self.db = db
         self.name = name
-        self.txn = None  # the open transaction (from BEGIN), if any
+        self.txn: Transaction | None = None  # the open transaction (from BEGIN), if any
         self.ddl = False  # whether that transaction changed the schema (and so holds a page savepoint)
         self.ddl_at = 0  # how many savepoints existed when it first did
-        self.savepoints = []  # [{"name", "xid": the id it writes with, "xids": every id it owns}], oldest first
+        self.savepoints: list[dict[str, Any]] = []  # [{"name", "xid": the id it writes with, "xids": every id it owns}], oldest first
         self.read_only = False  # whether that transaction began READ ONLY
 
     @property
-    def in_transaction(self):
+    def in_transaction(self) -> bool:
         return self.txn is not None
 
-    def execute(self, sql, trace=False, max_rows=None):
+    def execute(self, sql: str, trace: bool = False, max_rows: int | None = None) -> Result:
         statements = parse_statements(sql)
         if len(statements) != 1:
             raise SqlError(f"execute() runs exactly one statement, got {len(statements)}; use execute_script()")
         statement, text = statements[0]
         return self.db._execute(self, statement, text, sql, trace, max_rows)
 
-    def execute_script(self, sql, trace=False, max_rows=None):
-        results, cursor = [], 0
+    def execute_script(self, sql: str, trace: bool = False, max_rows: int | None = None) -> list[Result]:
+        results: list[Result] = []
+        cursor = 0
         for statement, text in parse_statements(sql):
             start = sql.find(text, cursor)
             cursor = start + len(text)
@@ -595,7 +602,7 @@ class Connection:
                 raise
         return results
 
-    def close(self):
+    def close(self) -> None:
         """End the session, rolling back its open transaction."""
         if self.txn is not None:
             self.db._end(self, self.txn, commit=False)

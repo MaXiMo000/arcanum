@@ -14,13 +14,28 @@ dependencies = []
 
 [project.optional-dependencies]
 server = ["fastapi>=0.110", "uvicorn>=0.30", "websockets>=13"]  # uvicorn needs a WebSocket library for /events
-dev = ["pytest>=8", "httpx>=0.27", "arcanum-db[server]"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff==0.17.6", "mypy==2.4.1", "arcanum-db[server]"]
 
 [tool.setuptools.packages.find]
 include = ["arcanum*"]
 
+[tool.setuptools.package-data]
+arcanum = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["arcanum"]
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# Fully annotated. Elsewhere the public API is annotated and the internals are checked where they are.
+module = ["arcanum.errors", "arcanum.events", "arcanum.storage.files", "arcanum.storage.pager",
+          "arcanum.storage.toast", "arcanum.storage.wal"]
+disallow_untyped_defs = true
 
 [tool.ruff]
 line-length = 120
