@@ -263,6 +263,7 @@ arcanum/
   events.py        event bus the engine reports its internal steps to
   errors.py        error types
   values.py        values that are not Python scalars: intervals, JSONB, overflow pointers, array text
+  browser.py       the engine in a browser tab (Pyodide): files on OPFS, JSON in and out, the crash demo's power cut
   storage/
     pager.py       pages, buffer pool, free list, savepoints, commit and checkpoint
     policies.py    buffer pool replacement policies: LRU, Clock, 2Q
@@ -309,13 +310,16 @@ arcanum/
     app.py         FastAPI routes and WebSocket
     sessions.py    session and worker-process management, statement slots, crash demo
     classroom.py   classrooms: codes, the teacher's token, live posts to students
-    worker.py      the engine process behind each session
+    worker.py      the engine behind each session (also run in the browser), and its process loop
 web/
   src/
     App.tsx        the page: composes the hooks in app/ and lays out the shell
     app/           those hooks: preferences, running statements, the playground and share links, the crash
                    demo, time travel, classroom sync, challenges, notices
     useSession.ts  the database session: create, resume, replace, and the log share links replay
+    api.ts         calls to the engine: over HTTP to the server, or to the worker in the static site
+    engine/        the static site's engine: the Pyodide worker, its message protocol, and the routes it answers
+    seed-state.json the freshly seeded database, drawn while the engine loads (a test keeps it current)
     storage.ts     browser storage that never throws
     stage.ts       what the 2D map and the 3D view are given
     feed.ts        WebSocket event stream and playback
@@ -325,11 +329,11 @@ web/
     flow/          the plan flow diagram and operator names
     advisor/       advisor findings and before/after comparison
     explain/       plain-language account of a run
-    vault/         the 3D view: crystal tree, page floor, log river, camera and glow
-  e2e/             browser smoke test (Playwright)
+    vault/         the 3D view: the tree's slabs, page floor, log river, scenery and camera
+  e2e/             browser tests (Playwright): the server build, and the static site with the engine in a tab
 tests/             engine, crash (crashfs.py simulates power loss), SQLite differential, fuzz and API tests
 scripts/
   benchmark.py     the timings in docs/testing.md
 docs/              these documents
-.github/           CI and Dependabot
+.github/           CI, the GitHub Pages deployment, and Dependabot
 ```

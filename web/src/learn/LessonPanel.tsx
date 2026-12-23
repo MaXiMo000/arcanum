@@ -25,7 +25,7 @@ export function LessonPanel(props: Props) {
 
   if (!lesson) {
     return (
-      <section className="side glass" aria-label="Course">
+      <section className="side surface" aria-label="Course">
         <header className="course-head">
           <p className="eyebrow">Interactive course</p>
           <h2>How a database really works</h2>
@@ -133,7 +133,7 @@ function LessonView({ lesson, progress, onOpen, onPassed, run, crash, state, onT
   const canAdvance = !interactive || status.kind === "passed" || passedBefore;
 
   return (
-    <section className="side glass" aria-label={`Lesson ${number}: ${lesson.title}`}>
+    <section className="side surface" aria-label={`Lesson ${number}: ${lesson.title}`}>
       <nav className="crumbs">
         <button className="link" onClick={() => onOpen(null)}>
           ← All lessons

@@ -7,6 +7,7 @@ import { RaftLab } from "./RaftLab";
 import { ScalingLab } from "./ScalingLab";
 import { AccessLab } from "./AccessLab";
 import { ShardingLab } from "./ShardingLab";
+import { rovingKeys } from "./rovingKeys";
 
 const LABS = [
   { id: "engines", label: "B+tree vs LSM tree", Lab: EngineLab },
@@ -27,9 +28,9 @@ export function Labs({ sessionId, limits }: { sessionId: string | null; limits: 
   };
   return (
     <div className="labs">
-      <div className="lab-tabs" role="tablist" aria-label="Labs">
+      <div className="lab-tabs" role="tablist" aria-label="Labs" onKeyDown={rovingKeys}>
         {LABS.map((l) => (
-          <button key={l.id} role="tab" id={`lab-tab-${l.id}`} aria-selected={current === l.id} aria-controls={`lab-${l.id}`}
+          <button key={l.id} role="tab" id={`lab-tab-${l.id}`} aria-selected={current === l.id} tabIndex={current === l.id ? 0 : -1} aria-controls={`lab-${l.id}`}
             className={current === l.id ? "on" : ""} onClick={() => choose(l.id)}>
             {l.label}
           </button>

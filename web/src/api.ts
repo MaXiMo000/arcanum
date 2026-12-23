@@ -498,7 +498,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The static site (vite build --mode static) has no server: this tab runs the engine (engine/local.ts). */
+export const STATIC = import.meta.env.MODE === "static";
+export const engine = STATIC ? import("./engine/local") : null;
+
 async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  if (engine) return (await engine).route(method, path, body) as Promise<T>;
   let response: Response;
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";

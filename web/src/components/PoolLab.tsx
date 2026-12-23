@@ -7,6 +7,7 @@ import { LabTour } from "./LabTour";
 import { capParams, labMax, useLab, type LabLimits, type Slider } from "../useLab";
 import { BarCompare } from "./BarCompare";
 import { LineChart } from "./LineChart";
+import { rovingKeys } from "./rovingKeys";
 
 const DEFAULTS: PoolLabParams = { workload: "hot-scan", pool_pages: 32, rows: 4000, lookups: 1500 };
 const SIZES = { rows: { min: 500, max: 20000, step: 500 }, lookups: { min: 100, max: 5000, step: 100 } } satisfies Record<string, Slider>;
@@ -66,9 +67,9 @@ export function PoolLab({ sessionId, limits }: { sessionId: string | null; limit
       }))} />
 
       <section className="lab-controls" aria-label="Workload">
-        <div className="lab-order lab-wide" role="radiogroup" aria-label="Workload">
+        <div className="lab-order lab-wide" role="radiogroup" aria-label="Workload" onKeyDown={rovingKeys}>
           {WORKLOADS.map((w) => (
-            <button key={w.value} role="radio" aria-checked={params.workload === w.value}
+            <button key={w.value} role="radio" aria-checked={params.workload === w.value} tabIndex={params.workload === w.value ? 0 : -1}
               className={params.workload === w.value ? "on" : ""} onClick={() => set("workload", w.value)}>
               {w.label}
             </button>

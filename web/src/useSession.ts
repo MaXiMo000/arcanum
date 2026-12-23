@@ -3,6 +3,7 @@
 // link replays on a fresh session.
 import { useCallback, useRef, useState } from "react";
 import { api, ApiError, type EngineState, type SessionName } from "./api";
+import SEED_STATE from "./seed-state.json";
 import { readJson, readStorage, tab, writeStorage } from "./storage";
 
 const SESSION_KEY = "arcanum.session";
@@ -66,6 +67,8 @@ export function useSession() {
       await api.deleteSession(previous).catch(() => undefined);
     }
     const saved = forceNew ? null : previous;
+    // A fresh database is the seeded one: draw it at once, while the session opens (tests/test_seed_state.py).
+    if (!saved) setState(SEED_STATE as unknown as EngineState);
     if (saved) {
       try {
         const current = await api.state(saved);

@@ -60,6 +60,13 @@ protections, including why a public deployment still belongs behind a reverse pr
 
 ## Deploy
 
+### GitHub Pages (the static site)
+
+The public site needs no server at all: the engine runs in each visitor's browser (see
+[In the browser](browser.md)). [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds it and
+publishes it on every push to `main` once Pages is switched on, with **GitHub Actions** as the source
+(Settings > Pages). It leaves out only classroom mode, which needs the server below.
+
 ### Render
 
 The repository is a ready [Render Blueprint](https://render.com/docs/infrastructure-as-code): in the

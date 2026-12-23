@@ -6,6 +6,10 @@ size cap, never pickle, so even a misbehaving worker cannot make the server
 run code. Running each database in its own process is what lets the server
 kill it mid-write to demonstrate crash recovery, and stop a runaway
 statement without affecting anyone else.
+
+Engine holds the database and answers requests; the pipes are only how this
+process reaches it. A browser drives the same Engine from a Web Worker
+(arcanum/browser.py).
 """
 
 import json
@@ -65,10 +69,10 @@ def receive(conn):
 
 
 class EventPump:
-    """Collects engine events and sends them to the server in batches."""
+    """Collects engine events and passes them to `send` in batches."""
 
-    def __init__(self, conn, limit):
-        self.conn = conn
+    def __init__(self, send, limit):
+        self.send = send
         self.limit = limit  # events per request; beyond it they are counted, not sent
         self.buffer = []
         self.seq = 0
@@ -132,7 +136,7 @@ class EventPump:
 
     def flush(self):
         if self.buffer:
-            send(self.conn, self.buffer)
+            self.send(self.buffer)
             self.buffer = []
 
 
@@ -189,60 +193,75 @@ def _limit_memory(megabytes):
         log.warning("could not cap worker address space at %d MB on this platform", megabytes)
 
 
+class Engine:
+    """One database and everything that runs on it: each request gets its reply from handle(), and the
+    engine's events go to `send_events` in batches. `report` receives the crash workload's progress, one
+    message per commit, while that request runs."""
+
+    def __init__(self, path, options, send_events, report, fs=None):
+        self.pump = EventPump(send_events, options["event_limit"])
+        bus = EventBus()
+        bus.subscribe(self.pump.on_event)
+        limits = QueryLimits(sort_memory_rows=options["sort_memory_rows"], memory_rows=options["memory_rows"],
+                             spill_bytes=options["spill_bytes"], recursive_rows=options["recursive_rows"],
+                             timeout=options["statement_timeout"])
+        try:
+            db = self.db = Database(path, events=bus, max_keys=options["max_keys"], max_pages=options["max_pages"],
+                                    pool_size=options["pool_size"], limits=limits, fs=fs)
+            db.max_value_chars = MAX_VALUE_CHARS
+            if not db.catalog.tables:
+                db.execute_script(SEED_SQL)
+            for name in SESSIONS:
+                db.connect(name)
+        finally:
+            self.pump.flush()  # recovery's events, even when opening failed
+        jobs = self.jobs = Jobs(db, self.pump, options["lock_timeout"])
+        replication = Replication(limits)
+        self.handlers = {
+            "query": jobs.start,
+            "ticket": lambda m: jobs.ticket(m["ticket"]),
+            "cancel": lambda m: jobs.cancel(m["ticket"]),
+            "state": lambda m: _state(db, m, jobs),
+            "workload": lambda m: _workload(db, m, report),
+            "lab": lambda m: {"ok": True, **LABS[m["lab"]](**m["params"])},
+            "cluster": replication.handle,
+            "import": lambda m: _import(db, jobs, m),
+        }
+
+    def handle(self, message):
+        """The reply to one request."""
+        self.pump.start_request()
+        try:
+            self.jobs.resume()  # lock timeouts, and holders that ended since
+            reply = self.handlers[message["op"]](message)
+            self.jobs.resume()  # this request may have released a lock someone waits for
+        except ArcanumError as e:
+            reply = _failure(self.db, e, message.get("sql", ""))
+        except Exception as e:
+            reply = {"ok": False, "error": error_json(e)}
+        self.pump.flush()
+        return reply
+
+
 def worker_main(path, conn, event_conn, options):
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     _limit_memory(options["memory_mb"])
-    pump = EventPump(event_conn, options["event_limit"])
-    bus = EventBus()
-    bus.subscribe(pump.on_event)
-    limits = QueryLimits(sort_memory_rows=options["sort_memory_rows"], memory_rows=options["memory_rows"],
-                         spill_bytes=options["spill_bytes"], recursive_rows=options["recursive_rows"],
-                         timeout=options["statement_timeout"])
     try:
-        db = Database(path, events=bus, max_keys=options["max_keys"], max_pages=options["max_pages"],
-                      pool_size=options["pool_size"], limits=limits)
-        db.max_value_chars = MAX_VALUE_CHARS
-        if not db.catalog.tables:
-            db.execute_script(SEED_SQL)
-        for name in SESSIONS:
-            db.connect(name)
+        engine = Engine(path, options, lambda batch: send(event_conn, batch), lambda progress: send(conn, progress))
     except Exception as e:
-        pump.flush()
         send(conn, {"ready": False, "error": error_json(e)})
         return
-    pump.flush()
-    send(conn, {"ready": True, "recovered_frames": db.recovered_frames})
-    jobs = Jobs(db, pump, options["lock_timeout"])
-    replication = Replication(limits)
-    handlers = {
-        "query": jobs.start,
-        "ticket": lambda m: jobs.ticket(m["ticket"]),
-        "cancel": lambda m: jobs.cancel(m["ticket"]),
-        "state": lambda m: _state(db, m, jobs),
-        "workload": lambda m: _workload(db, m, conn, pump),
-        "lab": lambda m: {"ok": True, **LABS[m["lab"]](**m["params"])},
-        "cluster": replication.handle,
-        "import": lambda m: _import(db, jobs, m),
-    }
+    send(conn, {"ready": True, "recovered_frames": engine.db.recovered_frames})
     while True:
         try:
             message = receive(conn)
         except (EOFError, OSError):
             return
         if message.get("op") == "close":
-            db.close()
+            engine.db.close()
             send(conn, {"ok": True})
             return
-        pump.start_request()
-        try:
-            jobs.resume()  # lock timeouts, and holders that ended since
-            reply = handlers[message["op"]](message)
-            jobs.resume()  # this request may have released a lock someone waits for
-        except ArcanumError as e:
-            reply = _failure(db, e, message.get("sql", ""))
-        except Exception as e:
-            reply = {"ok": False, "error": error_json(e)}
-        pump.flush()
+        reply = engine.handle(message)
         try:
             send(conn, reply)
         except ValueError as e:  # a value JSON cannot carry
@@ -569,8 +588,8 @@ def _mvcc_state(db):
             "dependencies": db.ssi.edges()}
 
 
-def _workload(db, message, conn, pump):
-    """Commit batches of rows until the server pulls the plug, reporting each commit as it lands."""
+def _workload(db, message, report):
+    """Commit batches of rows until the plug is pulled, reporting each commit as it lands."""
     db.execute(CRASH_TABLE)
     # Repeated demos must not grow the table toward the session's size limit.
     db.execute("DELETE FROM crash_demo WHERE id <= (SELECT max(id) FROM crash_demo) - 500")
@@ -584,5 +603,5 @@ def _workload(db, message, conn, pump):
         db.execute("COMMIT")
         db.events.emit("demo_commit", batch=batch)
         (rows,), = db.execute("SELECT count(*) FROM crash_demo").rows
-        send(conn, {"progress": True, "committed_batches": batch, "rows": rows})
+        report({"progress": True, "committed_batches": batch, "rows": rows})
     return {"ok": True}

@@ -140,7 +140,7 @@ export function ClassFeed({ room, onOpen, onRun, onLeave, onAsk, onLockstep, onG
   const posts = [...room.posts].reverse();
   const [latest, ...earlier] = posts;
   return (
-    <section className="class-feed glass" aria-label="Your class" aria-live="polite">
+    <section className="class-feed surface" aria-label="Your class" aria-live="polite">
       <header className="class-feed-head">
         <span className={`status-pill ${room.status === "live" ? "live" : ""}`}>
           <i aria-hidden="true" />

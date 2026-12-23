@@ -1,4 +1,4 @@
-// The 3D crystal vault: the selected B+tree as glowing crystals above a floor of pages, with the
+// The 3D vault: the selected B+tree as card slabs above a floor of pages, with the
 // write-ahead log spiralling beside them. Loaded on demand; the 2D panels stay alongside it.
 import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
@@ -11,7 +11,7 @@ import { CrystalTree } from "./CrystalTree";
 import { LogRiver } from "./LogRiver";
 import { PageFloor, type PageInfo } from "./PageFloor";
 import { Scenery } from "./Scenery";
-import { Bloom, Rig, type Bounds } from "./Stage";
+import { Rig, type Bounds } from "./Stage";
 import { COLORS, FLOOR_Y, RIVER_RADIUS, TREE_TOP, placeTree, type Motion } from "./world";
 
 interface Props extends StageProps {
@@ -142,13 +142,13 @@ export default function Vault({ trees, selected, onSelect, feed, flashMs, state,
           camera={{ fov: 45, near: 0.1, far: 600, position: [0, 4, 30] }}
           gl={{ antialias: true, powerPreference: "high-performance" }}
           onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", onUnavailable)}
-          aria-label={`3D view of ${tree.name}: ${tree.nodes.length} crystals for B+tree nodes, ${state.pager.page_count} floor tiles for pages, and the write-ahead log`}
+          aria-label={`3D view of ${tree.name}: ${tree.nodes.length} slabs for B+tree nodes, ${state.pager.page_count} floor tiles for pages, and the write-ahead log`}
           role="img"
         >
           <color attach="background" args={[COLORS.background]} />
           {/* Fog starts beyond the scene, wherever the camera has backed off to, and swallows the floor's edge. */}
           <fog attach="fog" args={[COLORS.background, Math.max(28, bounds.width * 1.6), Math.max(110, bounds.width * 5)]} />
-          <Scenery motion={motion} />
+          <Scenery />
           <CrashMotion feed={feed} motion={motion} />
           <CrystalTree placement={placement} feed={feed} flashMs={flashMs} motion={motion} onHover={onNodeHover} />
           <PageFloor pages={pages} pageSize={state.pager.page_size} feed={feed} flashMs={flashMs} motion={motion} onHover={onPageHover} />
@@ -159,7 +159,6 @@ export default function Vault({ trees, selected, onSelect, feed, flashMs, state,
             resetKey={`${tree.name}:${frameCount}`}
             fitKey={`${levels}:${Math.round(bounds.width / 4)}`}
           />
-          <Bloom />
         </Canvas>
         {hover && (
           <div className="vault-tooltip" role="status" style={{ left: hover.x + 14, top: hover.y + 14 }}>

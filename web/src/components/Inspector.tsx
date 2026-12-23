@@ -11,6 +11,7 @@ import type { InspectorTab } from "../learn/lessons";
 import type { Outcome } from "../learn/outcome";
 import { EventLog } from "./EventLog";
 import { ErrorBox, Results, type RunError } from "./Results";
+import { rovingKeys } from "./rovingKeys";
 
 const TABS: { id: InspectorTab; label: string }[] = [
   { id: "explain", label: "What happened" },
@@ -89,13 +90,14 @@ export function Inspector(props: Props) {
       break;
   }
   return (
-    <aside className="inspector glass" aria-label="Inspector">
-      <div className="inspector-tabs" role="tablist" aria-label="Inspector">
+    <aside className="inspector surface" aria-label="Inspector">
+      <div className="inspector-tabs" role="tablist" aria-label="Inspector" onKeyDown={rovingKeys}>
         {TABS.map((t) => (
           <button
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
             className={`inspector-tab ${tab === t.id ? "active" : ""}`}
             onClick={() => onTab(t.id)}
           >

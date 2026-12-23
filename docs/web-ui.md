@@ -1,5 +1,11 @@
 # Web UI
 
+## The first minute
+
+The database is drawn the moment the page opens. A short guide offers three things to try, each on the real
+engine: insert five rows and watch the customers tree's last leaf split, pull the plug in the middle of a
+write, and count the rows back with SQL. Hide it to get the course; **About** brings it back.
+
 ## Two modes, one screen
 
 Two modes share one screen: the database in the middle, an inspector on the right.
@@ -70,17 +76,22 @@ draws it, with every page a query touches lighting up in each layer it passes th
   with the node the query is at, the path it took and the buffer slot it touched marked.
 - **Pull the plug**: watch committed transactions stream in, the engine get killed mid-write, and recovery
   replay the log, with a check that every acknowledged row came back.
-- Playback at full speed, normal speed or slow motion, light and dark themes, and a layout that adapts
-  from a wide monitor (memory and disk side by side under the tree) down to phone width.
+- Playback at full speed, normal speed or slow motion, and a layout that adapts from a wide monitor
+  (memory and disk side by side under the tree) down to phone width, where one pane shows at a time.
+- Two themes drawn like a technical reference: paper and ink, or graphite. Colour is kept for what the
+  engine does (reads, writes, the log, splits), and every text colour meets 4.5:1 contrast.
+- The keyboard reaches everything: each switch and tab list is one Tab stop with arrow keys inside it,
+  dialogs keep focus until closed, and the tree is described level by level to screen readers. Reduced
+  motion turns off the animations, including the 3D view's.
 
-Switch to **3D** for the same tree as lit glass slabs with their keys written on their
+Switch to **3D** for the same tree as a scale model: card slabs with their keys printed on their
 faces, hung from curved pointers that leave each parent from the gap between the keys they separate, with
 the leaves chained in order (a wide tree bends into a ring). A query's descent sends a comet down each
-pointer it follows and rings each node it reaches; splits flare. Under the tree, the data file is a
+pointer it follows and marks each node it reaches; splits flare magenta. Under the tree, the data file is a
 platform of tiles, one per page, raised while in the buffer pool and flashing on every read and write; the
-write-ahead log spirals down beside it until a checkpoint pours it into the floor. Studio lighting,
-reflections and a restrained bloom keep the glow for what the engine is doing.
-Pulling the plug blows the crystals apart until recovery reassembles them. Hover anything for its page and
+write-ahead log spirals down beside it until a checkpoint pours it into the floor. The viewport is
+graphite in both themes, ruled like a modelling tool's, with colour kept for what the engine is doing.
+Pulling the plug blows the slabs apart until recovery reassembles them. Hover anything for its page and
 keys; drag to orbit. The 3D view is a separate download (three.js), fetched only when it is first opened,
 and falls back to 2D where WebGL is unavailable.
 

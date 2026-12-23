@@ -7,6 +7,7 @@ import { useModal } from "../components/useModal";
 import { formatCount } from "../format";
 import { CandidateTable, Planner } from "./Planner";
 import { explainText, flatten, toPostgres, type Family, type PgNode } from "./postgres";
+import { rovingKeys } from "../components/rovingKeys";
 
 const CARD_W = 236;
 const CARD_H = 112;
@@ -89,7 +90,7 @@ export function QueryFlow({ results, spilled }: Props) {
 
   const toolbar = (
     <div className="flow-toolbar">
-      <div className="segmented small" role="tablist" aria-label="Plan view">
+      <div className="segmented small" role="tablist" aria-label="Plan view" onKeyDown={rovingKeys}>
         {(
           [
             ["flow", "Flow"],
@@ -97,7 +98,7 @@ export function QueryFlow({ results, spilled }: Props) {
             ["explain", "EXPLAIN"],
           ] as [View, string][]
         ).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={view === id} className={view === id ? "active" : ""} onClick={() => setView(id)}>
+          <button key={id} role="tab" aria-selected={view === id} tabIndex={view === id ? 0 : -1} className={view === id ? "active" : ""} onClick={() => setView(id)}>
             {label}
           </button>
         ))}
@@ -151,10 +152,10 @@ export function QueryFlow({ results, spilled }: Props) {
 function FullScreen({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
   useModal(dialog, onClose);
-  // On <body>: the glass panels' backdrop-filter would otherwise contain a fixed overlay.
+  // On <body>, so no panel's overflow or stacking order can clip the overlay.
   return createPortal(
     <div className="flow-modal" role="dialog" aria-modal="true" aria-label="Query plan" tabIndex={-1} ref={dialog}>
-      <div className="flow-modal-inner glass">{children}</div>
+      <div className="flow-modal-inner surface">{children}</div>
     </div>,
     document.body,
   );
