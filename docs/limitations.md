@@ -24,5 +24,8 @@ differently from PostgreSQL:
   subqueries in grouped queries, `RANGE` frames with an offset, `DISTINCT` in window functions,
   multi-dimensional arrays, adding a primary key to an existing table, and time zones (timestamps are read
   as UTC).
-- **The hosted demo is temporary.** Each visitor gets a throwaway database that ends with the session or
-  when the server restarts.
+- **The server's databases are temporary.** On the server, each visitor gets a throwaway database that
+  ends with the session or when the server restarts. On the static site each tab keeps its database in
+  the browser until it has gone unused for two weeks.
+- **The static site needs a recent browser**, one whose origin private file system offers synchronous
+  access handles to workers; its tests run in Chrome. It downloads about 7 MB on the first visit.

@@ -44,12 +44,21 @@ and builds, starts and uses the Docker image ([`ci.yml`](../.github/workflows/ci
 ### In a browser
 
 [`web/e2e/smoke.spec.ts`](../web/e2e/smoke.spec.ts) drives the built UI against the real server at 375 and
-1440 px wide, in the installed Chrome: the intro dialog keeps keyboard focus inside and closes with Escape,
-the visitor's database opens, an example query runs and its rows show, nothing is wider than the screen,
-and the console stays free of errors and Content Security Policy violations.
+1440 px wide, in the installed Chrome: the guide's first step splits a leaf, the classroom dialog keeps
+keyboard focus inside and closes with Escape, the arrow keys move along a switch, an example query runs and
+its rows show, nothing is wider than the screen, and the console stays free of errors and Content Security
+Policy violations.
+
+[`web/e2e/static.spec.ts`](../web/e2e/static.spec.ts) does the same for the static site, where the engine
+runs in the tab: the database is drawn while Python loads, a leaf splits, pulling the plug kills the engine
+mid-write and recovery brings back every acknowledged row, `count(*)` agrees, the database survives a
+reload, and the page makes no request to any other origin.
+
+[`tests/test_seed_state.py`](../tests/test_seed_state.py) keeps the snapshot the static site draws while it
+loads identical to a freshly seeded database.
 
 ```bash
-cd web && npm run build && npm run e2e
+cd web && npm run build && npm run build:static && npm run e2e
 ```
 
 The server is started with `python`; set `E2E_PYTHON` to use another interpreter, such as a virtual

@@ -13,7 +13,14 @@ Arcanum is an educational database engine. It is not meant to store sensitive da
 
 ## Protections
 
-**Isolation**
+**The static site**
+
+- The engine runs in the visitor's own tab, in a Web Worker, and the database stays in the browser's
+  private storage for that site: no query or row is sent anywhere.
+- The page loads only its own files: Python's runtime is served from the site itself, and its Content
+  Security Policy allows no other origin for scripts, styles, fonts, images or connections.
+
+**Isolation** (the API server)
 
 - Each session has its own database file and its own engine process, behind an unguessable session id.
 - The engine runs SQL only against its own files. There are no functions that read or write other files,

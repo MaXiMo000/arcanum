@@ -1,5 +1,11 @@
 # Web UI
 
+## The first minute
+
+The database is drawn the moment the page opens. A short guide offers three things to try, each on the real
+engine: insert five rows and watch the customers tree's last leaf split, pull the plug in the middle of a
+write, and count the rows back with SQL. Hide it to get the course; **About** brings it back.
+
 ## Two modes, one screen
 
 Two modes share one screen: the database in the middle, an inspector on the right.
@@ -70,8 +76,13 @@ draws it, with every page a query touches lighting up in each layer it passes th
   with the node the query is at, the path it took and the buffer slot it touched marked.
 - **Pull the plug**: watch committed transactions stream in, the engine get killed mid-write, and recovery
   replay the log, with a check that every acknowledged row came back.
-- Playback at full speed, normal speed or slow motion, light and dark themes, and a layout that adapts
-  from a wide monitor (memory and disk side by side under the tree) down to phone width.
+- Playback at full speed, normal speed or slow motion, and a layout that adapts from a wide monitor
+  (memory and disk side by side under the tree) down to phone width, where one pane shows at a time.
+- Two themes drawn like a technical reference: paper and ink, or graphite. Colour is kept for what the
+  engine does (reads, writes, the log, splits), and every text colour meets 4.5:1 contrast.
+- The keyboard reaches everything: each switch and tab list is one Tab stop with arrow keys inside it,
+  dialogs keep focus until closed, and the tree is described level by level to screen readers. Reduced
+  motion turns off the animations, including the 3D view's.
 
 Switch to **3D** for the same tree as a scale model: card slabs with their keys printed on their
 faces, hung from curved pointers that leave each parent from the gap between the keys they separate, with
