@@ -13,7 +13,7 @@ import { ClassFeed } from "./components/ClassFeed";
 import { CrashOverlay } from "./components/CrashOverlay";
 import { EngineMap, type MapFocus } from "./components/EngineMap";
 import { Inspector } from "./components/Inspector";
-import { Intro } from "./components/Intro";
+import { FirstMinute } from "./components/FirstMinute";
 import { Labs } from "./components/Labs";
 import { StoryBar } from "./components/StoryBar";
 import { Timeline } from "./components/Timeline";
@@ -41,7 +41,7 @@ function firstTable(state: EngineState): string | null {
 export default function App() {
   const session = useSession();
   const { sessionId, state, startError, start: startSession, lost: onSessionGone, refresh } = session;
-  const { theme, toggleTheme, mode, setMode, view, setView, use2d, introOpen, openIntro, closeIntro } = usePreferences();
+  const { theme, toggleTheme, mode, setMode, view, setView, use2d, guideOpen, showGuide, hideGuide } = usePreferences();
   const { toasts, notify, dismiss: dismissToast } = useToasts();
   const { progress, markStep, unlock, open } = useProgress();
   const classroom = useClassroom();
@@ -101,7 +101,8 @@ export default function App() {
     useReplay(recording, flashMs);
   const shown = replay?.feed ?? feed;
 
-  const crashDemo = useCrashDemo({ idRef: session.idRef, state, refresh, startCrash, clearCrash, judge });
+  const crashDemo = useCrashDemo({ idRef: session.idRef, state, refresh, phase: feed.crash.phase, startCrash, clearCrash,
+    judge });
   const crash = crashDemo.crash;
 
   const owners = useMemo(() => {
@@ -123,7 +124,7 @@ export default function App() {
       ? { pos: errorOffset + doctor.pos, end: errorOffset + (doctor.end ?? doctor.pos + 1) }
       : null;
 
-  if (startError && !state) {
+  if (startError && !sessionId) {
     return (
       <main className="centered">
         <div className="glass start-error" role="alert">
@@ -177,7 +178,7 @@ export default function App() {
         crashDisabled={!sessionId || crashDemo.open}
         theme={theme}
         onTheme={toggleTheme}
-        onAbout={openIntro}
+        onAbout={showGuide}
         classLabel={
           classroom.room?.role === "teacher"
             ? `Teaching ${classroom.room.code} · ${classroom.room.students}${classroom.room.questions.length ? ` · ${classroom.room.questions.length} ?` : ""}`
@@ -200,10 +201,33 @@ export default function App() {
       )}
       <div className="shell" data-pane={pane}>
         <div className="side-column">
+        {guideOpen && (
+          <FirstMinute
+            ready={!!sessionId}
+            run={(sql) => {
+              setPane("stage"); // on a phone, show the engine at work
+              return runQuery(sql);
+            }}
+            crash={() => {
+              setPane("stage");
+              return crash();
+            }}
+            onHide={hideGuide}
+            onCourse={() => {
+              setMode("learn");
+              open(null);
+              hideGuide();
+            }}
+            onPlay={() => {
+              setMode("play");
+              hideGuide();
+            }}
+          />
+        )}
         {classroom.room?.role === "student" && (
           <ClassFeed
             room={classroom.room}
-            busy={!state || measuring}
+            busy={!sessionId || measuring}
             onOpen={(sql) => {
               playground.setSql(sql);
               setMode("play");
@@ -231,7 +255,7 @@ export default function App() {
             run={(sql: string, step: Step) => execute(sql, step.focus, step.session)}
             crash={crash}
             state={state}
-            busy={!state || crashDemo.open}
+            busy={!sessionId || crashDemo.open}
             onTryInPlayground={(sql) => {
               playground.setSql(sql);
               setMode("play");
@@ -256,7 +280,7 @@ export default function App() {
             sessionId={sessionId}
             onImport={run.importCsv}
             maxImportBytes={state?.limits.max_import_bytes ?? null}
-            disabled={!state || measuring}
+            disabled={!sessionId || measuring}
             completed={progress.challenges}
             tables={state?.tables ?? []}
             error={errorSpan}
@@ -264,8 +288,12 @@ export default function App() {
         )}
         </div>
         <main className="stage glass" aria-label="The database">
+          {crashDemo.open && (
+            <CrashOverlay phase={feed.crash} summary={crashDemo.summary} error={crashDemo.error} onClose={crashDemo.close} />
+          )}
           {stage}
           <StoryBar
+            starting={!sessionId}
             outcome={run.outcome}
             onExplain={() => {
               setTab("explain");
@@ -294,7 +322,7 @@ export default function App() {
           report={state?.indexes ?? null}
           planHistory={plans.history}
           onFix={run.fixError}
-          busy={!state || measuring || crashDemo.open}
+          busy={!sessionId || measuring || crashDemo.open}
         />
       </div>
       <nav className="pane-nav" aria-label="Show">
@@ -315,27 +343,6 @@ export default function App() {
           </button>
         ))}
       </nav>
-      {introOpen && (
-        <Intro
-          onClose={closeIntro}
-          onCourse={() => {
-            setMode("learn");
-            open(null);
-            closeIntro();
-          }}
-          onPlay={() => {
-            setMode("play");
-            closeIntro();
-          }}
-          onCrash={() => {
-            closeIntro();
-            void crash();
-          }}
-        />
-      )}
-      {crashDemo.open && (
-        <CrashOverlay phase={feed.crash} summary={crashDemo.summary} error={crashDemo.error} onClose={crashDemo.close} />
-      )}
       <Toasts toasts={toasts} onDismiss={dismissToast} />
     </>
   );

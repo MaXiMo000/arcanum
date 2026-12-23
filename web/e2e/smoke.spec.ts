@@ -1,23 +1,30 @@
 import { expect, test } from "@playwright/test";
 
-test("the page opens a database, runs SQL and keeps keyboard focus in its dialogs", async ({ page, isMobile }) => {
+test("the page opens a database, splits a leaf, runs SQL and keeps keyboard focus in its dialogs", async ({ page, isMobile }) => {
   const problems: string[] = []; // console errors include Content Security Policy violations
   page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
   page.on("pageerror", (error) => problems.push(error.message));
   await page.goto("/");
 
-  // The intro is a modal dialog: focus starts on its main action and wraps around its controls both ways.
-  const intro = page.getByRole("dialog", { name: /See inside a database/ });
-  await expect(intro.getByRole("button", { name: "Start the course" })).toBeFocused();
-  for (const key of ["Tab", "Tab", "Tab"]) await page.keyboard.press(key);
-  await expect(intro.getByRole("button", { name: "Close" })).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(intro.getByRole("button", { name: "Pull the plug" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(intro).toBeHidden();
+  // The first-minute guide: its first step grows the customers tree until the last leaf splits.
+  const guide = page.getByRole("region", { name: "Watch it work." });
+  await guide.getByRole("button", { name: "Insert 5 rows" }).click();
+  if (isMobile) await page.getByRole("button", { name: "Lesson" }).click(); // on a phone the step showed the stage
+  await expect(guide).toContainText(/\d+ splits?/);
 
-  // The visitor's own database opens, and the playground's first example runs on it.
-  await expect(page.getByText("Opening your database…")).toHaveCount(0);
+  // The classroom dialog is modal: focus starts in it, Tab cannot leave it, and Escape closes it.
+  const opener = page.getByTitle("Teach a class, or follow one with its code");
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Classroom" });
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press(i % 2 ? "Shift+Tab" : "Tab");
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  // The playground's first example runs on the visitor's own database.
   await page.getByRole("radio", { name: "Play" }).click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   if (isMobile) await page.getByRole("button", { name: "Details" }).click(); // one pane at a time on a phone
