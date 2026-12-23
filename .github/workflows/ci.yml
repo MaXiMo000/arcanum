@@ -56,7 +56,9 @@ jobs:
       # Dependency install scripts never run (as in the Dockerfile).
       - run: npm ci --ignore-scripts
       - run: npm run build # type-checks with tsc, then bundles
-      # The built UI against the real server, in the runner's installed Chrome, at a phone and a desktop width.
+      - run: npm run build:static # the GitHub Pages site, which runs the engine in the tab
+      # In the runner's installed Chrome: the built UI against the real server at a phone and a desktop width,
+      # and the static site through a pulled plug and a reload.
       - run: npm run e2e
 
   # The image Render deploys: it must build, start, answer its health check and run SQL in a session

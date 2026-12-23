@@ -1,7 +1,7 @@
 // The live event feed: a WebSocket to the engine, and a player that applies events at a chosen speed,
 // so slow motion shows each page read, split and log write one by one.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type EngineEvent } from "./api";
+import { api, engine, type EngineEvent } from "./api";
 import { describeEvent, type Tone } from "./events";
 
 export type Speed = "instant" | "normal" | "slow";
@@ -287,9 +287,28 @@ export function useEngineFeed(sessionId: string | null, onSessionGone: () => voi
     return () => cancelAnimationFrame(frame);
   }, [apply]);
 
-  // The socket: reconnects with backoff unless the session itself is gone.
+  // Events come from this tab's engine in the static site, and otherwise from the server's socket, which
+  // reconnects with backoff unless the session itself is gone.
   useEffect(() => {
     if (!sessionId) return;
+    const receive = (events: EngineEvent[]) => {
+      for (const event of events) queue.current.push(event);
+      if (queue.current.length > MAX_QUEUE) queue.current.splice(0, queue.current.length - MAX_QUEUE);
+      dirty.current = true; // show the new queue length
+    };
+    if (engine) {
+      let unsubscribe: (() => void) | null = null;
+      let stopped = false;
+      void engine.then((local) => {
+        if (stopped) return;
+        unsubscribe = local.subscribe((message) => receive(message.events));
+        setConnection("live");
+      });
+      return () => {
+        stopped = true;
+        unsubscribe?.();
+      };
+    }
     let socket: WebSocket | null = null;
     let retry = 0;
     let timer: number | undefined;
@@ -311,10 +330,7 @@ export function useEngineFeed(sessionId: string | null, onSessionGone: () => voi
           return;
         }
         if (data.type === "closed" && typeof data.code === "number") closedWith = data.code;
-        if (data.type !== "events" || !Array.isArray(data.events)) return;
-        for (const event of data.events) queue.current.push(event);
-        if (queue.current.length > MAX_QUEUE) queue.current.splice(0, queue.current.length - MAX_QUEUE);
-        dirty.current = true; // show the new queue length
+        if (data.type === "events" && Array.isArray(data.events)) receive(data.events);
       };
       socket.onclose = (event) => {
         if (stopped) return;

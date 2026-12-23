@@ -29,5 +29,6 @@ dist/
 # Web UI build output, dependencies and browser test results
 web/node_modules/
 web/dist/
+web/dist-static/
 web/test-results/
 web/playwright-report/

@@ -1,4 +1,4 @@
-import type { SessionName, SessionTxn } from "../api";
+import { STATIC, type SessionName, type SessionTxn } from "../api";
 import type { Connection, Speed } from "../feed";
 
 export type View = "2d" | "3d" | "lab";
@@ -117,10 +117,12 @@ export function TopBar(p: Props) {
           { value: "slow", label: "Slow", hint: "Slow motion: a few events per second" },
         ]}
       />
-      <button className={`button ghost small class-button ${p.classLabel ? "active" : ""}`} onClick={p.onClass}
-        title="Teach a class, or follow one with its code">
-        <span aria-hidden="true">◎</span> <span className="class-label">{p.classLabel ?? "Class"}</span>
-      </button>
+      {!STATIC && ( // classrooms live on the API server
+        <button className={`button ghost small class-button ${p.classLabel ? "active" : ""}`} onClick={p.onClass}
+          title="Teach a class, or follow one with its code">
+          <span aria-hidden="true">◎</span> <span className="class-label">{p.classLabel ?? "Class"}</span>
+        </button>
+      )}
       <button className="icon-button" onClick={p.onTheme} aria-label={`Switch to ${p.theme === "dark" ? "light" : "dark"} theme`}>
         {p.theme === "dark" ? "☀" : "☾"}
       </button>
