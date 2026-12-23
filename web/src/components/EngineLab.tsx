@@ -7,6 +7,7 @@ import { LabTour } from "./LabTour";
 import { capParams, labMax, useLab, type LabLimits, type Slider } from "../useLab";
 import { BarCompare, type Bar } from "./BarCompare";
 import { LineChart, type Series } from "./LineChart";
+import { rovingKeys } from "./rovingKeys";
 
 const DEFAULTS: LabParams = { keys: 5000, order: "random", updates: 0.5, value_bytes: 64, memory_pages: 16 };
 const SIZES = { keys: { min: 500, max: 10000, step: 500 } } satisfies Record<string, Slider>;
@@ -83,9 +84,9 @@ export function EngineLab({ sessionId, limits }: { sessionId: string | null; lim
           </span>
           <input type="range" min={8} max={64} step={8} value={params.memory_pages} onChange={(e) => set("memory_pages", Number(e.target.value))} />
         </label>
-        <div className="lab-order" role="radiogroup" aria-label="Key order">
+        <div className="lab-order" role="radiogroup" aria-label="Key order" onKeyDown={rovingKeys}>
           {(["random", "sequential"] as const).map((order) => (
-            <button key={order} role="radio" aria-checked={params.order === order} className={params.order === order ? "on" : ""} onClick={() => set("order", order)}>
+            <button key={order} role="radio" aria-checked={params.order === order} tabIndex={params.order === order ? 0 : -1} className={params.order === order ? "on" : ""} onClick={() => set("order", order)}>
               {order === "random" ? "Random keys" : "Sequential keys"}
             </button>
           ))}

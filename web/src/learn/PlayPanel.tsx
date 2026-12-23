@@ -6,6 +6,7 @@ import { CHALLENGES } from "./challenges";
 import { Editor } from "./Editor";
 import { ImportCsv } from "./ImportCsv";
 import { isWaiting, type Outcome, type Waiting } from "./outcome";
+import { rovingKeys } from "../components/rovingKeys";
 
 export const SECOND_SESSION_SQL = "SELECT id, name, city FROM customers WHERE id = 1;";
 
@@ -60,11 +61,11 @@ export function PlayPanel(props: Props) {
         </p>
       </header>
       <div className="play-tools">
-      <div className="segmented small sessions-toggle" role="radiogroup" aria-label="Sessions">
-        <button role="radio" aria-checked={!two} className={!two ? "active" : ""} onClick={() => setTwo(false)}>
+      <div className="segmented small sessions-toggle" role="radiogroup" aria-label="Sessions" onKeyDown={rovingKeys}>
+        <button role="radio" aria-checked={!two} tabIndex={two ? -1 : 0} className={!two ? "active" : ""} onClick={() => setTwo(false)}>
           One session
         </button>
-        <button role="radio" aria-checked={two} className={two ? "active" : ""} onClick={() => setTwo(true)}>
+        <button role="radio" aria-checked={two} tabIndex={two ? 0 : -1} className={two ? "active" : ""} onClick={() => setTwo(true)}>
           Two sessions
         </button>
       </div>

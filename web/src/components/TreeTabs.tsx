@@ -1,4 +1,5 @@
 import type { Tree } from "../api";
+import { rovingKeys } from "./rovingKeys";
 
 /** The tree to show: the selected one if it still exists, else the first table. */
 export function pickTree(trees: Tree[], selected: string | null): Tree | undefined {
@@ -13,7 +14,7 @@ export function visibleKeyColumns(trees: Tree[], tree: Tree): number {
 
 export function TreeTabs({ trees, current, onSelect }: { trees: Tree[]; current: Tree; onSelect: (name: string) => void }) {
   return (
-    <div className="tabs" role="tablist" aria-label="Trees">
+    <div className="tabs" role="tablist" aria-label="Trees" onKeyDown={rovingKeys}>
       {trees
         .filter((t) => t.kind !== "catalog")
         .map((t) => (
@@ -21,6 +22,7 @@ export function TreeTabs({ trees, current, onSelect }: { trees: Tree[]; current:
             key={t.name}
             role="tab"
             aria-selected={t.name === current.name}
+            tabIndex={t.name === current.name ? 0 : -1}
             className={`tab ${t.name === current.name ? "active" : ""}`}
             onClick={() => onSelect(t.name)}
           >

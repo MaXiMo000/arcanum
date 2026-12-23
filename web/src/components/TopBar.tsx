@@ -1,5 +1,6 @@
 import { STATIC, type SessionName, type SessionTxn } from "../api";
 import type { Connection, Speed } from "../feed";
+import { rovingKeys } from "./rovingKeys";
 
 export type View = "2d" | "3d" | "lab";
 export type Mode = "learn" | "play";
@@ -30,12 +31,13 @@ function Segmented<T extends string>({ label, value, options, onChange }: {
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={rovingKeys}>
       {options.map((o) => (
         <button
           key={o.value}
           role="radio"
           aria-checked={value === o.value}
+          tabIndex={value === o.value ? 0 : -1}
           aria-label={o.label}
           title={o.hint}
           className={value === o.value ? "active" : ""}
