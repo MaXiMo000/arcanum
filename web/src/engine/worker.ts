@@ -49,7 +49,8 @@ async function openFiles(name: string): Promise<Map<string, unknown>> {
   return handles;
 }
 
-async function start(name: string, options: string): Promise<[BrowserModule, PythonEngine]> {
+/** Python and the engine's modules, loaded as soon as the worker starts, before it is told which database to open. */
+async function load(): Promise<BrowserModule> {
   const python = await loadPyodide({
     indexURL: import.meta.env.DEV ? "/node_modules/pyodide/" : `${import.meta.env.BASE_URL}pyodide/`,
     stdout: (line) => console.log(line),
@@ -60,7 +61,14 @@ async function start(name: string, options: string): Promise<[BrowserModule, Pyt
     python.FS.mkdirTree(target.slice(0, target.lastIndexOf("/")));
     python.FS.writeFile(target, text);
   }
-  const module = python.pyimport("arcanum.browser") as unknown as BrowserModule;
+  return python.pyimport("arcanum.browser") as unknown as BrowserModule;
+}
+
+const loading = load();
+loading.catch(() => undefined); // reported when the worker is told to start
+
+async function start(name: string, options: string): Promise<[BrowserModule, PythonEngine]> {
+  const module = await loading;
   const handles = await openFiles(name);
   const engine = module.start(
     name,

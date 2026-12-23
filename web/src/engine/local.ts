@@ -37,7 +37,8 @@ function deliver(events: EngineEvent[]) {
   for (const listener of listeners) listener({ type: "events", events });
 }
 
-/** One worker running the engine on one database. */
+/** One worker running the engine on one database. It starts loading Python as soon as it is made, and opens a
+ * database once told which. */
 class Engine {
   private readonly worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   private readonly waiting = new Map<number, { resolve(reply: Reply): void; reject(reason: unknown): void }>();
@@ -45,9 +46,9 @@ class Engine {
   readonly generation = ++generations;
   recoveredFrames = 0; // committed log frames replayed when the database opened
   progress: ((message: Progress) => void) | null = null;
-  readonly ready: Promise<this>;
+  private readonly ready: Promise<this>;
 
-  constructor(readonly name: string) {
+  constructor() {
     this.ready = new Promise((resolve, reject) => {
       this.worker.onmessage = ({ data }: MessageEvent<FromEngine>) => {
         if (data.type === "ready") {
@@ -68,7 +69,11 @@ class Engine {
         }
       };
     });
+  }
+
+  open(name: string): Promise<this> {
     this.post({ type: "start", name, options: OPTIONS });
+    return this.ready;
   }
 
   private post(message: ToEngine) {
@@ -98,14 +103,17 @@ class Engine {
   }
 }
 
-let running: Engine | null = null; // the worker alive now
+let running: Engine | null = null; // the worker with a database open
 let session: { id: string; engine: Promise<Engine> } | null = null; // what requests for a session wait for
+// A worker loading Python ahead of need: this one while the page starts, another while the crash demo runs.
+let spare: Engine | null = new Engine();
 
-/** A new worker on database `id` (created if missing), replacing the one running. */
+/** A worker on database `id` (created if missing), replacing the one running. */
 function start(id: string): Promise<Engine> {
   running?.end();
-  running = new Engine(id);
-  return running.ready;
+  running = spare ?? new Engine();
+  spare = null;
+  return running.open(id);
 }
 
 function open(id: string, engine: Promise<Engine>): Promise<Engine> {
@@ -211,6 +219,7 @@ async function removeStale(keep: string) {
  * be back. */
 async function crash(id: string, duringWrite: boolean): Promise<CrashSummary> {
   const engine = await engineFor(id);
+  spare ??= new Engine(); // the one that will recover the database loads while the workload runs
   const seen: { last: Progress | null } = { last: null };
   const random = (n: number) => Math.floor(Math.random() * n);
   const recovered = open(id, (async () => {
