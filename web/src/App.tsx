@@ -105,6 +105,7 @@ export default function App() {
   const crashDemo = useCrashDemo({ idRef: session.idRef, state, refresh, phase: feed.crash.phase, startCrash, clearCrash,
     judge });
   const crash = crashDemo.crash;
+  const crashReplaying = feed.crash.phase !== "idle" && feed.crash.phase !== "done"; // the stage is still showing one
 
   const owners = useMemo(() => {
     const map = new Map<number, PageOwner>();
@@ -204,6 +205,7 @@ export default function App() {
         {guideOpen && (
           <FirstMinute
             ready={!!sessionId}
+            replaying={crashReplaying}
             run={(sql) => {
               setPane("stage"); // on a phone, show the engine at work
               return runQuery(sql).finally(() => setGuideMoved(true));
@@ -341,7 +343,9 @@ export default function App() {
             <span aria-hidden="true">{icon}</span>
             {label}
             {id === "inspector" && runError && <PaneAlert text="an error to read" />}
-            {id === "side" && guideOpen && guideMoved && pane !== "side" && <PaneAlert text="the guide's next step" tone="next" />}
+            {id === "side" && guideOpen && guideMoved && !crashReplaying && pane !== "side" && (
+              <PaneAlert text="the guide's next step" tone="next" />
+            )}
           </button>
         ))}
       </nav>

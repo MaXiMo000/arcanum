@@ -12,6 +12,7 @@ const COUNT = "SELECT count(*) FROM crash_demo";
 
 interface Props {
   ready: boolean; // the database is open
+  replaying: boolean; // the stage is still playing a crash the engine has already recovered from
   run: (sql: string) => Promise<Outcome | null>;
   crash: () => Promise<CrashSummary | null>;
   onHide: () => void;
@@ -35,7 +36,7 @@ function recovered(summary: CrashSummary) {
     + `after ${plural(summary.recovered_frames, "log frame")} were replayed. ${tail}`;
 }
 
-export function FirstMinute({ ready, run, crash, onHide, onCourse, onPlay }: Props) {
+export function FirstMinute({ ready, replaying, run, crash, onHide, onCourse, onPlay }: Props) {
   const [grown, setGrown] = useState<Outcome | null>(null);
   const [crashed, setCrashed] = useState<CrashSummary | null>(null);
   const [counted, setCounted] = useState<Outcome | null>(null);
@@ -49,6 +50,8 @@ export function FirstMinute({ ready, run, crash, onHide, onCourse, onPlay }: Pro
     }
   };
   const count = counted?.results[0]?.rows[0]?.[0];
+  const idle = ready && !busy && !replaying;
+  const recovery = replaying ? null : crashed; // told once the stage has shown it, not before
 
   return (
     <section className="first-minute surface" aria-labelledby="first-minute-title">
@@ -63,24 +66,24 @@ export function FirstMinute({ ready, run, crash, onHide, onCourse, onPlay }: Pro
       </p>
       <ol className="first-steps">
         <li>
-          <button className="button primary" disabled={!ready || busy} onClick={() => act(async () => setGrown(await run(GROW)))}>
+          <button className="button primary" disabled={!idle} onClick={() => act(async () => setGrown(await run(GROW)))}>
             Insert 5 rows
           </button>
           <p aria-live="polite">{grown ? grew(grown) : "and watch the last leaf of the customers tree split."}</p>
         </li>
         <li>
-          <button className="button danger-outline" disabled={!ready || busy}
+          <button className="button danger-outline" disabled={!idle}
             onClick={() => act(async () => setCrashed(await crash()))}>
             <span aria-hidden="true">⏻</span> Pull the plug
           </button>
           <p aria-live="polite">
-            {crashed
-              ? recovered(crashed)
+            {recovery
+              ? recovered(recovery)
               : "in the middle of a write. The engine stops dead and loses its memory; it recovers from its log."}
           </p>
         </li>
         <li>
-          <button className="button ghost" disabled={!ready || busy || !crashed}
+          <button className="button ghost" disabled={!idle || !recovery}
             onClick={() => act(async () => setCounted(await run(COUNT)))}>
             Count them yourself
           </button>
