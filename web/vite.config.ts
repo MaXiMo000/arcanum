@@ -16,13 +16,16 @@ function staticSite(): Plugin {
           source: readFileSync(new URL(`./node_modules/pyodide/${file}`, import.meta.url)) });
       }
     },
-    transformIndexHtml: (html) =>
-      html
-        .replace('content="/og.jpg"', `content="${PAGES_URL}og.jpg"`)
-        // As the API server sends it (server/app.py), less frame-ancestors, which a meta tag cannot set.
-        .replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; `
-          + "style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
-          + `form-action 'none'" />`),
+    transformIndexHtml: {
+      order: "pre", // before Vite prefixes the base onto the image, so link previews get a full URL
+      handler: (html) =>
+        html
+          .replace('content="/og.jpg"', `content="${PAGES_URL}og.jpg"`)
+          // As the API server sends it (server/app.py), less frame-ancestors, which a meta tag cannot set.
+          .replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; `
+            + "style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+            + `form-action 'none'" />`),
+    },
   };
 }
 
