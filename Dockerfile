@@ -1,7 +1,7 @@
 # Arcanum: the API server with the web UI built in, as one image.
 
 # ---- 1. Build the web UI -------------------------------------------------------------------------
-FROM node:22.12-alpine AS web
+FROM node:26.15-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 # Dependency install scripts are not needed: the bundler's native binary ships as a normal package.
