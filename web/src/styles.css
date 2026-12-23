@@ -2605,6 +2605,7 @@ td.null {
   flex: 1;
   min-height: 300px;
   overflow: auto;
+  scroll-behavior: smooth;
   border: 1px solid var(--line);
   border-radius: 14px;
   background:
@@ -2615,6 +2616,7 @@ td.null {
 
 .tree-svg {
   display: block;
+  flex: none; /* its own size: the panel scrolls rather than squeezing it */
   margin: auto; /* centred while it fits, scrollable once it does not */
 }
 
@@ -3598,6 +3600,7 @@ td.null {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

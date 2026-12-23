@@ -18,13 +18,13 @@ interface Props {
 const ZOOMS = [0.5, 0.75, 1, 1.25];
 const MARGIN = 24;
 
-const PHONE_WIDTH = 500; // tree panels narrower than this get a larger smallest Fit zoom
+const READABLE = 0.75; // Fit never shrinks the tree below this: keys stay legible, and a wide tree scrolls
 
 export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker }: Props) {
   const [zoom, setZoom] = useState<number | "fit">("fit");
   const scroller = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState({ width: 800, height: 420 });
-  const rootCentreRef = useRef(0);
+  const focusCentreRef = useRef(0);
   const tree = pickTree(trees, selected);
   const hasTree = tree !== undefined;
 
@@ -41,13 +41,14 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
   const visibleColumns = tree ? visibleKeyColumns(trees, tree) : 1;
   const layout = useMemo(() => (tree ? layoutTree(tree, visibleColumns) : null), [tree, visibleColumns]);
 
-  // When the tree is wider than the panel, keep its root in view: scroll to centre it whenever the
-  // tree, its shape or the zoom changes.
-  const shapeKey = tree ? `${tree.name}:${tree.nodes.length}:${zoom}` : "";
+  // When the tree is wider than the panel, keep the action in view: the node that split last, or
+  // else the root. Centred again whenever the tree, its shape, the zoom or the latest split changes.
+  const split = latestSplit(nodeFlash);
+  const viewKey = tree ? `${tree.name}:${tree.nodes.length}:${zoom}:${split?.at ?? 0}` : "";
   useEffect(() => {
     const el = scroller.current;
-    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = Math.max(0, rootCentreRef.current - el.clientWidth / 2);
-  }, [shapeKey]);
+    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = Math.max(0, focusCentreRef.current - el.clientWidth / 2);
+  }, [viewKey]);
 
   if (!tree || !layout) return <section className="panel tree-panel" aria-label="B+tree" />;
 
@@ -59,10 +60,10 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
   // Fit fills the panel both ways, but never shrinks below the size where keys stay readable; past
   // that it scrolls.
   const fit = Math.min((available.width - 4) / fullWidth, (available.height - 4) / fullHeight, 1.8);
-  const smallest = available.width < PHONE_WIDTH ? 0.75 : 0.5; // on a phone, readable keys beat seeing it all
-  const scale = zoom === "fit" ? Math.max(smallest, fit) : zoom;
-  const root = layout.nodes.find((p) => p.node.page === tree.root);
-  rootCentreRef.current = root ? (root.x + root.width / 2 + margin) * scale : 0;
+  const scale = zoom === "fit" ? Math.max(READABLE, fit) : zoom;
+  const focus =
+    layout.nodes.find((p) => p.node.page === split?.page) ?? layout.nodes.find((p) => p.node.page === tree.root);
+  focusCentreRef.current = focus ? (focus.x + focus.width / 2 + margin) * scale : 0;
 
   return (
     <section className="panel tree-panel" aria-label="B+tree">
@@ -183,4 +184,13 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
 
 function isLit(flash: Flash | undefined, now: number, ms: number) {
   return flash !== undefined && flash.kind === "visit" && now - flash.at < ms;
+}
+
+/** The page that split most recently, if any. */
+function latestSplit(flashes: Map<number, Flash>): { page: number; at: number } | null {
+  let latest: { page: number; at: number } | null = null;
+  for (const [page, flash] of flashes) {
+    if (flash.kind === "split" && (!latest || flash.at > latest.at)) latest = { page, at: flash.at };
+  }
+  return latest;
 }
