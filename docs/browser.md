@@ -40,8 +40,8 @@ serves them:
 | Connection | Database drawn | Engine ready | First statement |
 |---|---|---|---|
 | Laptop, 50 Mbps, 20 ms | 0.1 s | 2.4 s | 2.5 s |
-| Phone, 9 Mbps, 60 ms, CPU slowed 4x | 0.5 s | 8.3 s | 8.6 s |
-| Phone, slow 4G (1.6 Mbps, 150 ms), CPU slowed 4x | 1.4 s | 37.5 s | 37.8 s |
+| Phone, 9 Mbps, 60 ms, CPU slowed 4x | 0.5 s | 7.7 s | 7.9 s |
+| Phone, slow 4G (1.6 Mbps, 150 ms), CPU slowed 4x | 1.3 s | 36.1 s | 36.4 s |
 
 Chrome's CPU slowdown applies to the page's own thread, not to the worker's, so on a real mid-range phone
 the engine takes a few seconds longer to start than the phone rows show.
