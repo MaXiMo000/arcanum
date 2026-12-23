@@ -3434,7 +3434,7 @@ td.null {
   min-height: 320px;
   border-radius: var(--radius);
   overflow: hidden;
-  background: #050812; /* the vault is dark in both themes, so its glow reads */
+  background: #141716; /* a graphite viewport in both themes, matching the 3D scene */
   touch-action: none; /* drags orbit the camera instead of scrolling the page */
 }
 
@@ -3444,9 +3444,9 @@ td.null {
   max-width: 320px;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
-  background: rgb(10 14 24 / 92%);
-  border: 1px solid rgb(255 255 255 / 14%);
-  color: #e8ecf5;
+  background: rgb(20 23 22 / 94%);
+  border: 1px solid rgb(235 233 225 / 16%);
+  color: #ebe9e1;
   font: 12px/1.4 var(--mono);
   pointer-events: none;
   overflow-wrap: anywhere;
@@ -3457,7 +3457,7 @@ td.null {
   left: 12px;
   bottom: 10px;
   margin: 0;
-  color: rgb(220 228 245 / 55%);
+  color: rgb(235 233 225 / 55%);
   font-size: 12px;
   pointer-events: none;
 }

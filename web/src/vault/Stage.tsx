@@ -1,12 +1,7 @@
-// Camera, controls and glow for the vault.
+// Camera and controls for the vault.
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Vector2 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
 export interface Bounds {
   centerX: number;
@@ -74,27 +69,5 @@ export function Rig({ bounds, fitKey, resetKey, elevation }: {
   }, [fitKey, frame]);
 
   useFrame(() => controls.update());
-  return null;
-}
-
-/** Renders the scene through a bloom pass; the high threshold keeps the glow to flashes and lit edges. Takes over R3F's render loop. */
-export function Bloom() {
-  const { gl, scene, camera, size } = useThree();
-  const composer = useMemo(() => {
-    const c = new EffectComposer(gl);
-    c.addPass(new RenderPass(scene, camera));
-    c.addPass(new UnrealBloomPass(new Vector2(size.width, size.height), 0.62, 0.55, 0.86));
-    c.addPass(new OutputPass());
-    return c;
-  }, [gl, scene, camera]); // size is applied by the effect below, so resizing never rebuilds the passes
-
-  useEffect(() => {
-    composer.setPixelRatio(gl.getPixelRatio());
-    composer.setSize(size.width, size.height);
-  }, [composer, gl, size.width, size.height]);
-
-  useEffect(() => () => composer.dispose(), [composer]);
-
-  useFrame((_, delta) => composer.render(delta), 1);
   return null;
 }

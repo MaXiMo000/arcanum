@@ -325,7 +325,7 @@ web/
     flow/          the plan flow diagram and operator names
     advisor/       advisor findings and before/after comparison
     explain/       plain-language account of a run
-    vault/         the 3D view: crystal tree, page floor, log river, camera and glow
+    vault/         the 3D view: the tree's slabs, page floor, log river, scenery and camera
   e2e/             browser smoke test (Playwright)
 tests/             engine, crash (crashfs.py simulates power loss), SQLite differential, fuzz and API tests
 scripts/

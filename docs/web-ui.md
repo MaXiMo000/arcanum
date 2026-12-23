@@ -73,14 +73,14 @@ draws it, with every page a query touches lighting up in each layer it passes th
 - Playback at full speed, normal speed or slow motion, light and dark themes, and a layout that adapts
   from a wide monitor (memory and disk side by side under the tree) down to phone width.
 
-Switch to **3D** for the same tree as lit glass slabs with their keys written on their
+Switch to **3D** for the same tree as a scale model: card slabs with their keys printed on their
 faces, hung from curved pointers that leave each parent from the gap between the keys they separate, with
 the leaves chained in order (a wide tree bends into a ring). A query's descent sends a comet down each
-pointer it follows and rings each node it reaches; splits flare. Under the tree, the data file is a
+pointer it follows and marks each node it reaches; splits flare magenta. Under the tree, the data file is a
 platform of tiles, one per page, raised while in the buffer pool and flashing on every read and write; the
-write-ahead log spirals down beside it until a checkpoint pours it into the floor. Studio lighting,
-reflections and a restrained bloom keep the glow for what the engine is doing.
-Pulling the plug blows the crystals apart until recovery reassembles them. Hover anything for its page and
+write-ahead log spirals down beside it until a checkpoint pours it into the floor. The viewport is
+graphite in both themes, ruled like a modelling tool's, with colour kept for what the engine is doing.
+Pulling the plug blows the slabs apart until recovery reassembles them. Hover anything for its page and
 keys; drag to orbit. The 3D view is a separate download (three.js), fetched only when it is first opened,
 and falls back to 2D where WebGL is unavailable.
 

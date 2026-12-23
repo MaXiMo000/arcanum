@@ -9,7 +9,6 @@ import {
   Color,
   InstancedMesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
@@ -44,13 +43,13 @@ function plaque(pages: number, pageSize: number): CanvasTexture {
   canvas.width = 1024;
   canvas.height = 96;
   const ctx = canvas.getContext("2d")!;
-  ctx.font = '700 44px "Inter Variable", system-ui, sans-serif';
+  ctx.font = '600 44px "IBM Plex Sans Variable", system-ui, sans-serif';
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "rgba(200,210,255,0.92)";
+  ctx.fillStyle = "rgba(235,233,225,0.9)";
   ctx.fillText("DATA FILE", 8, 48);
   const width = ctx.measureText("DATA FILE").width;
-  ctx.font = '500 38px "JetBrains Mono Variable", ui-monospace, monospace';
-  ctx.fillStyle = "rgba(160,172,215,0.75)";
+  ctx.font = '500 38px "IBM Plex Mono", ui-monospace, monospace';
+  ctx.fillStyle = "rgba(235,233,225,0.6)";
   ctx.fillText(`  ${pages.toLocaleString()} pages × ${pageSize / 1024} KB`, 8 + width, 50);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -67,12 +66,12 @@ export const PageFloor = memo(function PageFloor({ pages, pageSize, feed, flashM
   const centreZ = tilePosition(0, columns, rows)[2] + ((rows - 1) * TILE_GAP) / 2;
 
   const tileGeometry = useMemo(() => new RoundedBoxGeometry(TILE, 0.08, TILE, 2, 0.035), []);
-  const tileMaterial = useMemo(() => new MeshStandardMaterial({ roughness: 0.35, metalness: 0.3 }), []);
+  const tileMaterial = useMemo(() => new MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }), []);
   const glowMaterial = useMemo(() => new MeshBasicMaterial({ toneMapped: false, blending: AdditiveBlending, transparent: true, depthWrite: false }), []);
   const base = useMemo(
     () => ({
       geometry: new RoundedBoxGeometry(1, 1, 1, 3, 0.06),
-      material: new MeshPhysicalMaterial({ color: COLORS.platform, roughness: 0.25, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.2, emissive: new Color("#1b2a6b"), emissiveIntensity: 0.25 }),
+      material: new MeshStandardMaterial({ color: COLORS.platform, roughness: 0.8, metalness: 0 }),
     }),
     [],
   );

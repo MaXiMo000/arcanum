@@ -1,4 +1,4 @@
-// The B+tree as lit glass slabs with their keys written on their faces, hung from each other by curved
+// The B+tree as card slabs with their keys printed on their faces, hung from each other by curved
 // pointers that leave each parent from the gap between the keys they separate. The leaves are chained
 // left to right. A query's descent sends a comet down each pointer it follows and rings the node it
 // reaches; a split flares magenta; a crash blows the slabs apart until recovery.
@@ -15,7 +15,7 @@ import {
   type InterleavedBufferAttribute,
   Matrix4,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
+  MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
   SRGBColorSpace,
@@ -71,7 +71,7 @@ function labelAtlas(nodes: CrystalNode[]): { texture: CanvasTexture; rects: Floa
   canvas.width = ATLAS_WIDTH;
   canvas.height = rows * CELL_HEIGHT;
   const ctx = canvas.getContext("2d")!;
-  ctx.font = `600 ${Math.round(CELL_HEIGHT * 0.46)}px "JetBrains Mono Variable", ui-monospace, monospace`;
+  ctx.font = `600 ${Math.round(CELL_HEIGHT * 0.46)}px "IBM Plex Mono", ui-monospace, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const rects = new Float32Array(nodes.length * 4);
@@ -85,10 +85,10 @@ function labelAtlas(nodes: CrystalNode[]): { texture: CanvasTexture; rects: Floa
     const cell = width / keys.length;
     keys.forEach((key, k) => {
       if (k > 0) {
-        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        ctx.fillStyle = "rgba(20,22,21,0.28)";
         ctx.fillRect(x0 + Math.round(k * cell) - 1, y0 + CELL_HEIGHT * 0.22, 2, CELL_HEIGHT * 0.56);
       }
-      ctx.fillStyle = node.labels.length ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.45)";
+      ctx.fillStyle = node.labels.length ? "rgba(20,22,21,0.92)" : "rgba(20,22,21,0.45)";
       const measured = ctx.measureText(key).width;
       const text = measured > cell * 0.9 ? `${key.slice(0, Math.max(1, Math.floor((key.length * cell * 0.9) / measured) - 1))}…` : key;
       ctx.fillText(text, x0 + (k + 0.5) * cell, y0 + CELL_HEIGHT / 2 + 1);
@@ -158,13 +158,7 @@ export const CrystalTree = memo(function CrystalTree({ placement, feed, flashMs,
   }, [buckets, nodes.length]);
   const bodyMaterial = useMemo(
     () =>
-      new MeshPhysicalMaterial({
-        roughness: 0.22,
-        metalness: 0.25,
-        clearcoat: 1,
-        clearcoatRoughness: 0.15,
-        emissive: new Color("#0b1030"),
-      }),
+      new MeshStandardMaterial({ roughness: 0.62, metalness: 0 }),
     [],
   );
   const glowMaterial = useMemo(
@@ -301,14 +295,15 @@ export const CrystalTree = memo(function CrystalTree({ placement, feed, flashMs,
       }
 
       color.copy(n.leaf ? COLORS.leaf : COLORS.internal);
-      if (hovered.current === i) color.multiplyScalar(1.35);
+      if (g > 0) color.lerp(flash!.kind === "split" ? COLORS.split : COLORS.visit, g * 0.85); // the card itself is marked
+      if (hovered.current === i) color.multiplyScalar(1.12);
       if (shatter > 0) color.lerp(COLORS.danger, shatter * 0.8);
       body.setColorAt(k, color);
       // The glow shell, slightly larger, is black (invisible, blended additively) unless the node flashes.
       slab.scale.multiplyScalar(1.05);
       slab.updateMatrix();
       halo.setMatrixAt(k, slab.matrix);
-      if (g > 0) color.copy(flash!.kind === "split" ? COLORS.split : COLORS.visit).multiplyScalar(g * 1.1);
+      if (g > 0) color.copy(flash!.kind === "split" ? COLORS.split : COLORS.visit).multiplyScalar(g * 0.45);
       else color.setRGB(shatter * 0.5, 0, 0);
       halo.setColorAt(k, color);
     });

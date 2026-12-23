@@ -65,7 +65,7 @@ export const LESSONS: Lesson[] = [
         id: "look",
         title: "Every table is a B+tree",
         body: [
-          "Arcanum stores the `customers` table as a B+tree keyed by `id`. Each crystal (or box, in 2D) is one 4 KB page on disk.",
+          "Arcanum stores the `customers` table as a B+tree keyed by `id`. Each slab (or box, in 2D) is one 4 KB page on disk.",
           "The bottom row holds the rows themselves, in key order: those are the leaves. The nodes above hold only separator keys that say which child to go to.",
           "Hover any node to see its page number and keys. Then continue.",
         ],

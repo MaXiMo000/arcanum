@@ -1,4 +1,4 @@
-// Where everything sits in the 3D vault, and the colours it glows in.
+// Where everything sits in the 3D vault, and its colours.
 // The crystal tree reuses the 2D layout (so both views agree on node order) and bends it into a
 // chandelier: the root at the centre, each deeper level on a wider ring, nodes around the ring in key
 // order. A small tree stays almost flat; a wide one curves round so it fills the view. The page floor
@@ -19,35 +19,36 @@ const FLAT_WIDTH = 14; // trees narrower than this stay flat, like the 2D view
 const ARC_PER_UNIT = 1 / 8; // radians of ring per world unit of flat width
 const MAX_ARC = Math.PI * 1.7; // never close the ring completely, so the key order keeps a start and end
 
+// A graphite viewport in both themes, like a modelling tool's: nodes are matte card, leaves manila,
+// and colour is kept for what the engine does, as in the 2D view.
 export const COLORS = {
-  background: new Color("#04060f"),
-  internal: new Color("#3c5ee8"),
-  internalGlow: new Color("#2238a8"),
-  leaf: new Color("#b98522"),
-  leafGlow: new Color("#6b4708"),
-  floor: new Color("#070b19"),
-  platform: new Color("#0d1328"),
-  hover: new Color("#8fd8ff"),
-  visit: new Color("#fff1a6"),
-  split: new Color("#ff5fd2"),
-  edge: new Color("#33438a"),
-  link: new Color("#7a6230"),
-  edgeLit: new Color("#ffd76b"),
-  spark: new Color("#fff4c4"),
-  hit: new Color("#39e08c"),
-  miss: new Color("#ffab33"),
-  write: new Color("#ff5a3c"),
-  evict: new Color("#262b36"),
-  free: new Color("#151821"),
-  header: new Color("#c7cfdf"),
-  synced: new Color("#9a7bff"),
-  pending: new Color("#4a3b8f"),
-  commit: new Color("#ffd34d"),
-  danger: new Color("#ff3b3b"),
+  background: new Color("#141716"),
+  internal: new Color("#c4c9d1"),
+  leaf: new Color("#dcc184"),
+  floor: new Color("#121514"),
+  platform: new Color("#1c201f"),
+  grid: new Color("#262b29"),
+  gridAxis: new Color("#343a37"),
+  visit: new Color("#f5c842"),
+  split: new Color("#ff7ac0"),
+  edge: new Color("#5d646c"),
+  link: new Color("#8a7440"),
+  edgeLit: new Color("#f2c94c"),
+  spark: new Color("#fff3c4"),
+  hit: new Color("#5fc48c"),
+  miss: new Color("#e8a33d"),
+  write: new Color("#ff7b5c"),
+  evict: new Color("#262a29"),
+  free: new Color("#1b1e1d"),
+  header: new Color("#c9c7bf"),
+  synced: new Color("#5cc8bb"),
+  pending: new Color("#2c5f5a"),
+  commit: new Color("#f2c94c"),
+  danger: new Color("#ff5a3c"),
 };
 
 // Matches the page owners in the 2D view: one colour per table or index, grey for the catalog.
-export const OWNER_COLORS = ["#5b8cff", "#ffab4a", "#3fd68a", "#ff6fb5", "#a98bff", "#3fd0dc", "#f2d24b", "#8a8f99"].map(
+export const OWNER_COLORS = ["#6d8fe0", "#d39a4a", "#4fb983", "#cf73a6", "#9a86d6", "#4fb3b9", "#c9b04c", "#7a776f"].map(
   (hex) => new Color(hex),
 );
 
