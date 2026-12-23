@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Tree } from "../api";
 import type { Flash } from "../feed";
-import { NODE_HEIGHT, layoutTree } from "../layout";
+import { NODE_HEIGHT, layoutTree, type Layout } from "../layout";
 import type { ReplayMarker } from "./Timeline";
 import { TreeCaption, TreeTabs, pickTree, visibleKeyColumns } from "./TreeTabs";
 
@@ -23,6 +23,7 @@ const READABLE = 0.75; // Fit never shrinks the tree below this: keys stay legib
 export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker }: Props) {
   const [zoom, setZoom] = useState<number | "fit">("fit");
   const scroller = useRef<HTMLDivElement>(null);
+  const descriptionId = useId();
   const [available, setAvailable] = useState({ width: 800, height: 420 });
   const focusCentreRef = useRef(0);
   const tree = pickTree(trees, selected);
@@ -41,9 +42,10 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
   const visibleColumns = tree ? visibleKeyColumns(trees, tree) : 1;
   const layout = useMemo(() => (tree ? layoutTree(tree, visibleColumns) : null), [tree, visibleColumns]);
 
-  // When the tree is wider than the panel, keep the action in view: the node that split last, or
-  // else the root. Centred again whenever the tree, its shape, the zoom or the latest split changes.
-  const split = latestSplit(nodeFlash);
+  // When the tree is wider than the panel, keep the action in view: the leaf whose split started the
+  // latest burst of splits (with its new sibling), or else the root. Centred again whenever the tree, its shape, the zoom or
+  // the splits change.
+  const split = layout ? splitFocus(layout, nodeFlash, flashMs) : undefined;
   const viewKey = tree ? `${tree.name}:${tree.nodes.length}:${zoom}:${split?.at ?? 0}` : "";
   useEffect(() => {
     const el = scroller.current;
@@ -61,9 +63,9 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
   // that it scrolls.
   const fit = Math.min((available.width - 4) / fullWidth, (available.height - 4) / fullHeight, 1.8);
   const scale = zoom === "fit" ? Math.max(READABLE, fit) : zoom;
-  const focus =
-    layout.nodes.find((p) => p.node.page === split?.page) ?? layout.nodes.find((p) => p.node.page === tree.root);
-  focusCentreRef.current = focus ? (focus.x + focus.width / 2 + margin) * scale : 0;
+  const root = layout.nodes.find((p) => p.node.page === tree.root);
+  const focusX = split?.x ?? (root ? root.x + root.width / 2 : 0);
+  focusCentreRef.current = (focusX + margin) * scale;
 
   return (
     <section className="panel tree-panel" aria-label="B+tree">
@@ -81,7 +83,7 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
         </div>
       </header>
       <TreeCaption tree={tree} visibleColumns={visibleColumns} levels={levels} />
-      <div className="tree-scroll" ref={scroller}>
+      <div className="tree-scroll" ref={scroller} tabIndex={0} role="group" aria-label="Tree diagram">
         <svg
           className="tree-svg"
           width={fullWidth * scale}
@@ -89,6 +91,7 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
           viewBox={`${-margin} ${-margin} ${layout.width + margin * 2} ${layout.height + margin * 2}`}
           role="img"
           aria-label={`B+tree of ${tree.name} with ${tree.nodes.length} nodes`}
+          aria-describedby={descriptionId}
         >
           <defs>
             <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
@@ -155,6 +158,9 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
           })}
         </svg>
       </div>
+      <p id={descriptionId} className="visually-hidden">
+        {describe(layout)}
+      </p>
       <footer className="legend">
         <span><i className="swatch internal" /> internal node</span>
         <span><i className="swatch leaf" /> leaf</span>
@@ -170,11 +176,33 @@ function isLit(flash: Flash | undefined, now: number, ms: number) {
   return flash !== undefined && flash.kind === "visit" && now - flash.at < ms;
 }
 
-/** The page that split most recently, if any. */
-function latestSplit(flashes: Map<number, Flash>): { page: number; at: number } | null {
-  let latest: { page: number; at: number } | null = null;
-  for (const [page, flash] of flashes) {
-    if (flash.kind === "split" && (!latest || flash.at > latest.at)) latest = { page, at: flash.at };
+/**
+ * Where the latest burst of splits started, in layout x: the middle of the deepest nodes it split (a leaf
+ * and its new sibling). With when the burst ended, so each burst is followed once.
+ */
+function splitFocus(layout: Layout, flashes: Map<number, Flash>, ms: number): { x: number; at: number } | undefined {
+  let latest = 0;
+  for (const flash of flashes.values()) if (flash.kind === "split") latest = Math.max(latest, flash.at);
+  const burst = layout.nodes.filter((p) => {
+    const flash = flashes.get(p.node.page);
+    return flash?.kind === "split" && latest - flash.at < ms;
+  });
+  if (burst.length === 0) return undefined;
+  const depth = Math.max(...burst.map((p) => p.depth));
+  const deepest = burst.filter((p) => p.depth === depth);
+  const left = Math.min(...deepest.map((p) => p.x));
+  const right = Math.max(...deepest.map((p) => p.x + p.width));
+  return { x: (left + right) / 2, at: latest };
+}
+
+/** The tree level by level, for screen readers: each node's page and keys. */
+function describe(layout: Layout): string {
+  const levels: string[][] = [];
+  for (const p of layout.nodes) {
+    const keys = p.labels.length ? p.labels.join(", ") : "empty";
+    (levels[p.depth] ??= []).push(`page ${p.node.page} (${keys})`);
   }
-  return latest;
+  return levels
+    .map((nodes, depth) => `${depth === 0 ? "Root" : depth === levels.length - 1 ? "Leaves" : `Level ${depth + 1}`}: ${nodes.join("; ")}.`)
+    .join(" ");
 }

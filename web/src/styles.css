@@ -31,6 +31,7 @@
   --write: #ff7b5c;
   --log: #5cc8bb;
   --visit: #f2c94c;
+  --visit-ink: #f2c94c; /* the highlighter as text or an icon */
   --split: #ff7ac0;
   --node-internal: #202523;
   --node-internal-line: #8d8a80;
@@ -49,7 +50,7 @@
   --tok-number: #f0b86e;
   --tok-function: #6fd0c6;
   --tok-name: #f29ac6;
-  --tok-comment: #7d7a70;
+  --tok-comment: #8d8a80;
   --shadow: none;
   --shadow-pop: 0 18px 48px rgb(0 0 0 / 55%);
   --radius: 6px;
@@ -85,10 +86,11 @@
   --ok: #23774a;
   --warn: #946500;
   --hit: #23774a;
-  --miss: #a86a00;
+  --miss: #8f6100;
   --write: #c2361c;
   --log: #0f766e;
   --visit: #e0a100;
+  --visit-ink: #8a6200;
   --split: #b8327f;
   --node-internal: #ffffff;
   --node-internal-line: #8c887d;
@@ -107,7 +109,7 @@
   --tok-number: #a3520e;
   --tok-function: #0f766e;
   --tok-name: #9b2f6e;
-  --tok-comment: #858176;
+  --tok-comment: #6b6860;
   --shadow: 0 1px 2px rgb(60 50 30 / 6%);
   --shadow-pop: 0 14px 36px rgb(60 50 30 / 16%);
   color-scheme: light;
@@ -1339,7 +1341,7 @@ h3 {
 }
 
 .challenge.complete .challenge-mark {
-  color: var(--visit);
+  color: var(--visit-ink);
 }
 
 .challenge .challenge-hint {
@@ -1443,7 +1445,7 @@ h3 {
 .story-line.tone-read .story-icon { color: var(--miss); }
 .story-line.tone-write .story-icon { color: var(--write); }
 .story-line.tone-log .story-icon { color: var(--log); }
-.story-line.tone-tree .story-icon { color: var(--visit); }
+.story-line.tone-tree .story-icon { color: var(--visit-ink); }
 .story-line.tone-plan .story-icon { color: var(--accent-2); }
 .story-line.tone-ok .story-icon { color: var(--ok); }
 
@@ -2792,7 +2794,7 @@ td.null {
 }
 
 .descent-step i {
-  color: var(--visit);
+  color: var(--visit-ink);
   font-style: normal;
 }
 
@@ -3406,7 +3408,7 @@ td.null {
 }
 
 .toast-star {
-  color: var(--visit);
+  color: var(--visit-ink);
   font-size: 22px;
   line-height: 1;
 }
@@ -3720,7 +3722,7 @@ p.session-badge {
 }
 
 .timeline-controls .play {
-  color: var(--visit);
+  color: var(--visit-ink);
 }
 
 .timeline-range {
@@ -3741,7 +3743,7 @@ p.session-badge {
 .timeline-caption .tone-hit { color: var(--hit); }
 .timeline-caption .tone-write { color: var(--write); }
 .timeline-caption .tone-log { color: var(--log); }
-.timeline-caption .tone-tree { color: var(--visit); }
+.timeline-caption .tone-tree { color: var(--visit-ink); }
 .timeline-caption .tone-danger { color: var(--danger); }
 .timeline-caption .tone-muted { color: var(--ink-3); }
 
@@ -5036,6 +5038,9 @@ p.session-badge {
     height: 8px;
     border-radius: 50%;
     background: var(--danger);
+  }
+  .pane-alert.next {
+    background: var(--accent);
   }
 }
 

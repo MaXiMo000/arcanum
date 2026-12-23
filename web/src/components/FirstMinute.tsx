@@ -66,14 +66,14 @@ export function FirstMinute({ ready, run, crash, onHide, onCourse, onPlay }: Pro
           <button className="button primary" disabled={!ready || busy} onClick={() => act(async () => setGrown(await run(GROW)))}>
             Insert 5 rows
           </button>
-          <p>{grown ? grew(grown) : "and watch the last leaf of the customers tree split."}</p>
+          <p aria-live="polite">{grown ? grew(grown) : "and watch the last leaf of the customers tree split."}</p>
         </li>
         <li>
           <button className="button danger-outline" disabled={!ready || busy}
             onClick={() => act(async () => setCrashed(await crash()))}>
             <span aria-hidden="true">⏻</span> Pull the plug
           </button>
-          <p>
+          <p aria-live="polite">
             {crashed
               ? recovered(crashed)
               : "in the middle of a write. The engine stops dead and loses its memory; it recovers from its log."}
@@ -84,7 +84,7 @@ export function FirstMinute({ ready, run, crash, onHide, onCourse, onPlay }: Pro
             onClick={() => act(async () => setCounted(await run(COUNT)))}>
             Count them yourself
           </button>
-          <p>{count !== undefined ? `count(*) says ${count}: nothing acknowledged was lost.` : "after the crash, with SQL."}</p>
+          <p aria-live="polite">{count !== undefined ? `count(*) says ${count}: nothing acknowledged was lost.` : "after the crash, with SQL."}</p>
         </li>
       </ol>
       <p className="first-minute-more">

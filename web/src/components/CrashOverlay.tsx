@@ -63,14 +63,17 @@ export function CrashOverlay({ phase, summary, error, onClose }: Props) {
         </button>
       </div>
       {error && <p className="error-box" role="alert">{error}</p>}
-      {finished && summary ? (
-        <p className={`crash-result ${summary.consistent === false ? "bad" : "good"}`} aria-live="polite">
-          <strong>{summary.consistent === false ? "Inconsistent state detected." : "No committed data lost."}</strong>{" "}
-          {verdict(summary)}
-        </p>
-      ) : (
-        !error && <p className="crash-now">{now(phase)}</p>
-      )}
+      {/* One live region for the whole demo, so each phase and the verdict are read out as they arrive. */}
+      <div role="status">
+        {finished && summary ? (
+          <p className={`crash-result ${summary.consistent === false ? "bad" : "good"}`}>
+            <strong>{summary.consistent === false ? "Inconsistent state detected." : "No committed data lost."}</strong>{" "}
+            {verdict(summary)}
+          </p>
+        ) : (
+          !error && <p className="crash-now">{now(phase)}</p>
+        )}
+      </div>
     </section>
   );
 }

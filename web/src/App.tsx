@@ -51,6 +51,7 @@ export default function App() {
   const [mapFocus, setMapFocus] = useState<MapFocus>(null);
   const [classOpen, setClassOpen] = useState(false);
   const [pane, setPane] = useState<Pane>("side");
+  const [guideMoved, setGuideMoved] = useState(false); // on a phone: the guide has a new caption while another pane shows
 
   useClassroomSync({
     classroom,
@@ -205,11 +206,11 @@ export default function App() {
             ready={!!sessionId}
             run={(sql) => {
               setPane("stage"); // on a phone, show the engine at work
-              return runQuery(sql);
+              return runQuery(sql).finally(() => setGuideMoved(true));
             }}
             crash={() => {
               setPane("stage");
-              return crash();
+              return crash().finally(() => setGuideMoved(true));
             }}
             onHide={hideGuide}
             onCourse={() => {
@@ -334,15 +335,27 @@ export default function App() {
         ).map(([id, label, icon]) => (
           <button key={id} className={pane === id ? "active" : ""} aria-pressed={pane === id} onClick={() => {
             setPane(id);
+            if (id === "side") setGuideMoved(false);
             window.scrollTo({ top: 0 });
           }}>
             <span aria-hidden="true">{icon}</span>
             {label}
-            {id === "inspector" && runError && <i className="pane-alert" aria-label="an error to read" />}
+            {id === "inspector" && runError && <PaneAlert text="an error to read" />}
+            {id === "side" && guideOpen && guideMoved && pane !== "side" && <PaneAlert text="the guide's next step" tone="next" />}
           </button>
         ))}
       </nav>
       <Toasts toasts={toasts} onDismiss={dismissToast} />
+    </>
+  );
+}
+
+/** A dot on a phone's pane button, with its meaning for screen readers. */
+function PaneAlert({ text, tone }: { text: string; tone?: "next" }) {
+  return (
+    <>
+      <i className={`pane-alert ${tone ?? ""}`} aria-hidden="true" />
+      <span className="visually-hidden">: {text}</span>
     </>
   );
 }
