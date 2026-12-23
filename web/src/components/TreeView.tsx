@@ -91,21 +91,6 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
           aria-label={`B+tree of ${tree.name} with ${tree.nodes.length} nodes`}
         >
           <defs>
-            <linearGradient id="node-internal" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" className="grad-internal-top" />
-              <stop offset="1" className="grad-internal-bottom" />
-            </linearGradient>
-            <linearGradient id="node-leaf" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" className="grad-leaf-top" />
-              <stop offset="1" className="grad-leaf-bottom" />
-            </linearGradient>
-            <filter id="node-glow" x="-30%" y="-60%" width="160%" height="220%">
-              <feGaussianBlur stdDeviation="5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
             <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M0 0 8 4 0 8z" className="arrow-head" />
             </marker>
@@ -135,15 +120,14 @@ export function TreeView({ trees, selected, onSelect, nodeFlash, flashMs, marker
                 <title>
                   {`page ${p.node.page} · ${p.node.leaf ? "leaf" : "internal"} · ${p.node.keys.length} keys`}
                 </title>
-                <rect className={`node-box ${p.node.leaf ? "leaf" : "internal"}`} width={p.width} height={NODE_HEIGHT} rx={9} />
+                <rect className={`node-box ${p.node.leaf ? "leaf" : "internal"}`} width={p.width} height={NODE_HEIGHT} rx={4} />
                 {active && (
                   <rect
                     key={active.at}
                     className={`node-flash ${active.kind}`}
                     width={p.width}
                     height={NODE_HEIGHT}
-                    rx={9}
-                    filter="url(#node-glow)"
+                    rx={4}
                   />
                 )}
                 {p.labels.map((label, i) => {

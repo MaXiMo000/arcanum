@@ -127,7 +127,7 @@ export default function App() {
   if (startError && !sessionId) {
     return (
       <main className="centered">
-        <div className="glass start-error" role="alert">
+        <div className="surface start-error" role="alert">
           <h1>Arcanum</h1>
           <p>Could not start a session: {startError}.</p>
           <button className="button primary" onClick={() => void startSession(false)}>
@@ -164,7 +164,6 @@ export default function App() {
 
   return (
     <>
-      <div className="backdrop" aria-hidden="true" />
       <TopBar
         mode={mode}
         onMode={setMode}
@@ -287,7 +286,7 @@ export default function App() {
           />
         )}
         </div>
-        <main className="stage glass" aria-label="The database">
+        <main className="stage surface" aria-label="The database">
           {crashDemo.open && (
             <CrashOverlay phase={feed.crash} summary={crashDemo.summary} error={crashDemo.error} onClose={crashDemo.close} />
           )}

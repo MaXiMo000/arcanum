@@ -151,10 +151,10 @@ export function QueryFlow({ results, spilled }: Props) {
 function FullScreen({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
   useModal(dialog, onClose);
-  // On <body>: the glass panels' backdrop-filter would otherwise contain a fixed overlay.
+  // On <body>, so no panel's overflow or stacking order can clip the overlay.
   return createPortal(
     <div className="flow-modal" role="dialog" aria-modal="true" aria-label="Query plan" tabIndex={-1} ref={dialog}>
-      <div className="flow-modal-inner glass">{children}</div>
+      <div className="flow-modal-inner surface">{children}</div>
     </div>,
     document.body,
   );

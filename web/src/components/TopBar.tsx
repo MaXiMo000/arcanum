@@ -52,19 +52,13 @@ export function TopBar(p: Props) {
   return (
     <header className="topbar">
       <button className="brand" onClick={p.onAbout} aria-label="About Arcanum">
-        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-          <defs>
-            <linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#ffd36b" />
-              <stop offset="0.55" stopColor="#ff6fd0" />
-              <stop offset="1" stopColor="#6d8bff" />
-            </linearGradient>
-          </defs>
-          <rect width="32" height="32" rx="9" className="brand-tile" />
-          <g fill="none" stroke="url(#brand-gradient)" strokeWidth="2.3" strokeLinecap="round">
-            <path d="M16 5 22 11 16 17 10 11Z" />
-            <path d="M9 19 13 23 9 27 5 23ZM23 19 27 23 23 27 19 23Z" />
-            <path d="M13 15 10 20M19 15l3 5" />
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <rect width="32" height="32" rx="6" className="brand-tile" />
+          <g className="brand-mark" fill="none" strokeWidth="2.2" strokeLinecap="round">
+            <rect x="11" y="5" width="10" height="6" rx="1.5" />
+            <rect x="3.5" y="21" width="9" height="6" rx="1.5" />
+            <rect x="19.5" y="21" width="9" height="6" rx="1.5" />
+            <path d="M14 11 8 21M18 11l6 10" />
           </g>
         </svg>
         <span className="brand-name">Arcanum</span>

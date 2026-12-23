@@ -89,7 +89,7 @@ export function Inspector(props: Props) {
       break;
   }
   return (
-    <aside className="inspector glass" aria-label="Inspector">
+    <aside className="inspector surface" aria-label="Inspector">
       <div className="inspector-tabs" role="tablist" aria-label="Inspector">
         {TABS.map((t) => (
           <button

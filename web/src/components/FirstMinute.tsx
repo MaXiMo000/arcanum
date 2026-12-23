@@ -51,11 +51,11 @@ export function FirstMinute({ ready, run, crash, onHide, onCourse, onPlay }: Pro
   const count = counted?.results[0]?.rows[0]?.[0];
 
   return (
-    <section className="first-minute glass" aria-labelledby="first-minute-title">
+    <section className="first-minute surface" aria-labelledby="first-minute-title">
       <button className="icon-button first-minute-hide" onClick={onHide} aria-label="Hide this guide">
         ✕
       </button>
-      <p className="eyebrow">A relational database, written from scratch</p>
+      <p className="eyebrow">A SQL database, written from scratch</p>
       <h2 id="first-minute-title">{STATIC ? "It is running in this tab." : "Watch it work."}</h2>
       <p className="muted">
         {STATIC ? "Pure Python, compiled to WebAssembly: " : "Pure Python: "}

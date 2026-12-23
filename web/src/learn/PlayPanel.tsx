@@ -50,7 +50,7 @@ export function PlayPanel(props: Props) {
   const done = CHALLENGES.filter((c) => c.id in completed).length;
 
   return (
-    <section className="side glass" aria-label="Playground">
+    <section className="side surface" aria-label="Playground">
       <header className="course-head">
         <p className="eyebrow">Playground</p>
         <h2>Write any SQL</h2>
