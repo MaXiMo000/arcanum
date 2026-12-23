@@ -15,8 +15,11 @@ const PACKAGE_ROOT = "/home/pyodide/"; // on Python's import path
 interface PythonEngine {
   db: { recovered_frames: number };
 }
+interface SyncHandle {
+  close(): void;
+}
 interface BrowserModule {
-  start(name: string, handles: Map<string, unknown>, sendEvents: (batch: string) => void,
+  start(name: string, handles: Map<string, SyncHandle>, sendEvents: (batch: string) => void,
     report: (progress: string) => void, options: string): PythonEngine;
   handle(engine: PythonEngine, request: string): string;
 }
@@ -27,21 +30,21 @@ const scope = self as unknown as {
 };
 
 /** Synchronous access handles for the database and its log, the files the engine opens by name. */
-async function openFiles(name: string): Promise<Map<string, unknown>> {
+async function openFiles(name: string): Promise<Map<string, SyncHandle>> {
   const root = await navigator.storage.getDirectory();
   const folder = await root.getDirectoryHandle(DIRECTORY, { create: true });
-  const handles = new Map<string, unknown>();
+  const handles = new Map<string, SyncHandle>();
   for (const file of [name, `${name}-wal`]) {
     const entry = (await folder.getFileHandle(file, { create: true })) as FileSystemFileHandle & {
-      createSyncAccessHandle(): Promise<unknown>;
+      createSyncAccessHandle(): Promise<SyncHandle>;
     };
-    // A worker that was just ended may hold the file for a moment longer.
+    // A worker that was just ended may hold the file for a moment longer, longer still on a busy machine.
     for (let attempt = 0; ; attempt++) {
       try {
         handles.set(file, await entry.createSyncAccessHandle());
         break;
       } catch (e) {
-        if (attempt >= 50 || !(e instanceof DOMException && e.name === "NoModificationAllowedError")) throw e;
+        if (attempt >= 100 || !(e instanceof DOMException && e.name === "NoModificationAllowedError")) throw e;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     }
@@ -67,7 +70,7 @@ async function load(): Promise<BrowserModule> {
 const loading = load();
 loading.catch(() => undefined); // reported when the worker is told to start
 
-async function start(name: string, options: string): Promise<[BrowserModule, PythonEngine]> {
+async function start(name: string, options: string): Promise<[BrowserModule, PythonEngine, Map<string, SyncHandle>]> {
   const module = await loading;
   const handles = await openFiles(name);
   const engine = module.start(
@@ -77,10 +80,10 @@ async function start(name: string, options: string): Promise<[BrowserModule, Pyt
     (progress) => scope.postMessage({ type: "progress", progress }),
     options,
   );
-  return [module, engine];
+  return [module, engine, handles];
 }
 
-let engine: Promise<[BrowserModule, PythonEngine]> | null = null;
+let engine: Promise<[BrowserModule, PythonEngine, Map<string, SyncHandle>]> | null = null;
 
 scope.onmessage = async ({ data }) => {
   if (data.type === "start") {
@@ -93,12 +96,15 @@ scope.onmessage = async ({ data }) => {
     }
     return;
   }
-  const [module, opened] = await engine!;
+  const [module, opened, handles] = await engine!;
   let reply: string;
   try {
     reply = module.handle(opened, data.request);
   } catch {
-    scope.postMessage({ type: "exited" }); // Python is gone: only the crash demo's os._exit gets here
+    // Python is gone: only the crash demo's os._exit gets here. Let go of the files at once, as the system does
+    // for a killed process, so the worker that recovers them does not wait for this one to be torn down.
+    for (const handle of handles.values()) handle.close();
+    scope.postMessage({ type: "exited" });
     return;
   }
   scope.postMessage({ type: "reply", id: data.id, reply });
